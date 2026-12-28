@@ -121,6 +121,8 @@
   <div class="card">
     <h2>مسح كود المكتب</h2>
     <p>وجّه الكاميرا على الشاشة اللي فيها الكود. الكود بيتغير كل دقيقة.</p>
+    <label>بتسجل إيه؟</label>
+    <select id="scanKind"><option value="in">حضور</option><option value="out">انصراف</option></select>
     <video id="cam" playsinline muted></video>
     <button class="btn" id="scanStart">تشغيل الكاميرا</button>
     <label>أو اكتب الكود اللي على الشاشة</label>
@@ -391,7 +393,7 @@ function go(name) {
   if (name === "orders") renderOrders();
   if (name === "settings") renderSettings();
   if (name === "qr") startQrScreen();
-  if (name === "scan") stopCam();
+  if (name === "scan") { const k = $("#scanKind"); if (k) k.value = SCAN_KIND; stopCam(); }
 }
 
 function tickClock() {
@@ -402,6 +404,7 @@ function tickClock() {
   if (dt) dt.textContent = d.toLocaleDateString("ar-EG", { weekday: "long", day: "2-digit", month: "long" });
 }
 
+let SCAN_KIND = "in";
 async function renderHome() {
   const code = myCode();
   $("#homeName").textContent = localStorage.getItem(LS.name) || code || "—";
@@ -414,6 +417,7 @@ async function renderHome() {
     const today = mine.filter(a => a.date === todayISO());
     const inRec = today.filter(a => a.kind === "in").sort((a, b) => String(a.at).localeCompare(String(b.at)))[0];
     const outRec = today.filter(a => a.kind === "out").sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+    SCAN_KIND = (inRec && !outRec) ? "out" : "in";
     if (inRec && !outRec) st.innerHTML = '<span class="pill">إنت في الشغل — من ' + (inRec.time || inRec.in || "") + '</span>';
     else if (inRec && outRec) st.innerHTML = '<span class="pill amber">خلصت النهاردة — ' + (inRec.time || "") + ' إلى ' + (outRec.time || "") + '</span>';
     else st.innerHTML = '<span class="pill red">مسجلتش حضور النهاردة</span>';
@@ -605,8 +609,9 @@ $("#btnLoc").onclick = () => { $("#geoMsg").textContent = "بنستخدم موق
 $("#scanStart").onclick = startCam;
 $("#manualGo").onclick = async () => {
   const c = $("#manualCode").value.trim().toUpperCase();
+  const kind = $("#scanKind") ? $("#scanKind").value : "in";
   if (!c) return toast("اكتب الكود", true);
-  if (await doQr("in", c)) go("home");
+  if (await doQr(kind, c)) go("home");
 };
 $("#setReload").onclick = async () => { await loadPlace(); await myStaffId(); renderSettings(); toast("اتحدث"); };
 $("#setForget").onclick = () => { localStorage.removeItem(LS.code); localStorage.removeItem(LS.name); go("setup"); };
