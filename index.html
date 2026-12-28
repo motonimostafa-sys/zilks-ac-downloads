@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حضور الموظفين — AC AiR</title>
+<meta name="theme-color" content="#0e7a5f">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%20%22%D8%AD%D8%B6%D9%88%D8%B1%20%D8%A7%D9%84%D9%85%D9%88%D8%B8%D9%81%D9%8A%D9%86%20%E2%80%94%20AC%20AiR%22%2C%20%22short_name%22%3A%20%22%D8%AD%D8%B6%D9%88%D8%B1%22%2C%20%22start_url%22%3A%20%22./index.html%22%2C%20%22scope%22%3A%20%22./%22%2C%20%22display%22%3A%20%22standalone%22%2C%20%22orientation%22%3A%20%22portrait%22%2C%20%22background_color%22%3A%20%22%23f4f7f9%22%2C%20%22theme_color%22%3A%20%22%230e7a5f%22%2C%20%22dir%22%3A%20%22rtl%22%2C%20%22lang%22%3A%20%22ar%22%2C%20%22icons%22%3A%20%5B%7B%22src%22%3A%20%22data%3Aimage/png%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADFElEQVR4nO3dQa7URhRAURMxhiWSdcA4%2B8gW2UEGP/oJ8IFuX3e7ynXOCmpw9Up6LsnvPnz%2BtMFef5x9AOYmIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiJ5f/YB7vD1r7/PPsKTfPzy59lHuJUJRCIgEgGRCIhEQCQCIhHQiCZaWAhoULM0JKBxTdGQgIY2fkMCGtr43zQENK7x69m27d2Hz5/OPsPF7buGpqhnM4Ee7dr1bHM955jL5dN5YQI9xCL1bAJ6hHXq2QR0uKXq2QR0rNXq2QR0oAXr2QR0lDXr2QR0iGXr2eyBuh31XCOdFwLab%2BXB88oVtpN6XghoD/W8EtDd1PN/ArqPer4joDuo50cCupV63iSgm6jnZ%2ByBfm/xVeGvCehXDJ7fcoX9lHpuIaC3qedGAnqDem4noO%2Bp5y4C%2BoZ67iWg/6hnBwH9Sz372ANJJ1l9AqknWjog9XTrBqSeQywakHqOsmJA6jnQcgGp51hrBaSewy20B/Iu7BGWCMjgeZzrX2HqeaiLB6SeR7tyQOp5gssGpJ7nuGZA6nmaCwaknme6WkDqebJL7YGsCp/vIgEZPGe5whWmnhNNH5B6zjV3QOo53cQBqWcEswaknkFMGZB6xjFfQOoZykx7IOkMaJoJpJ4xzfHf%2BH31zGui7ieYQKvVM5fRA1LP4EYPaKJhvqbRA9o0NLYJAto0NLA5Ato0NKppAmJMAiIREImASAREIiCSOT6mMiwTiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERPIPBoLFMSCcTgUAAAAASUVORK5CYII%3D%22%2C%20%22sizes%22%3A%20%22192x192%22%2C%20%22type%22%3A%20%22image/png%22%2C%20%22purpose%22%3A%20%22any%20maskable%22%7D%2C%20%7B%22src%22%3A%20%22data%3Aimage/png%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAKEElEQVR4nO3dy5HcxhZFUVChMWUiZQc1lh9yUR5owBdPItm/QuGTmXstCzA6O241EP3p89cvGwA9v9z9AADcQwAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAg6te7H4DD/P3nX3c/Agm//fH73Y/AMVwAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAPMb/nluGAAAP04A1CACwhwYsQACAnTRgdgIA7KcBUxMA4CkaMC8BAJ6lAZMSAOAAGjAjAQCIEgDgGI6A6QgAcBgNmIsAAEfSgIkIAHAwDZiFAAAH%2B%2B2P3%2B9%2BBD5EAIAjWf%2BJCABwGOs/FwEAjmH9p/Pr3Q8ATM/0T%2BrT569f7n4G4B0jv1dj/eflAoChjTz9m/WfnL8BwLisP6cSABiU9edsAgAjsv5cQABgONafawgAjMX6cxkBgIFYf67kNVAYxcjrb/qX5AKAIVh/rucCgJuNPP2b9V%2BaCwDuZP25kQDAbaw/9xIAuIf153YCADew/oxAAOBq1p9BCABcyvozDgGA61h/huI7ALjIyOtv%2BpsEAE438vRv1j/MT0BwLuvPsAQATmT9GZkAwFmsP4MTADiF9Wd8AgDHs/5MQQDgYNafWQgAHMn6MxHfAcBhRl5/08/PXABwDOvPdFwA8KyRp3%2Bz/rzOBQBPsf7MSwBgP%2BvP1AQAdrL%2BzE4AYA/rzwIEAB5m/VmDAMBjrD/L8BooPGDk9Tf9PMoFAB9l/VmMCwDeN/L0b9afvVwA8A7rz6oEAN5i/VmYAMCrrD9rEwB4mfVneQIAL7D%2BFAgA/Mj6E%2BE1UPjOyOtv%2BjmWCwD%2BZf1JcQHAto09/Zv15xwuALD%2BRAkAddafLAEgzfpTJgB0WX/iBIAo6w8CQJH1h00ACLL%2B8I3vAGgZef1NPxcTACpGnv7N%2BnMHPwGRYP3hZwLA%2Bqw/vEgAWJz1h9cIACuz/vAGAWBZ1h/eJgCsyfrDuwSABVl/%2BAjfAbCakdff9DMUFwBLsf7wcS4AFjHy9G/WnyG5AFiB9YcdBIDpWX/YRwCYm/WH3QSAiVl/eIYAMCvrD08SAKZk/eF5XgNlPiOvv%2BlnIi4AJmP94SguAKYx8vRv1p8JuQCYg/WHwwkAE7D%2BcAYBYHTWH04iAAzN%2BsN5BIBxWX84lQAwKOsPZ/MaKCMaef1NP8twATAc6w/XcAEwkJGnf7P%2BLMcFwCisP1xMABiC9YfrCQD3s/5wCwHgZtYf7iIA3Mn6w40EgNtYf7iXAHAP6w%2B38x0ANxh5/U0/HQLApUae/s36E%2BMnIK5j/WEoAsBFrD%2BMRgC4gvWHAQkAp7P%2BMCYB4FzWH4YlAJzI%2BsPIBICzWH8YnO8AOMXI62/64RsXAMez/jAFFwBHGnn6N%2BsP33MBcBjrD3MRAI5h/WE6AsABrD/MSAB4lvWHSQkAT7H%2BMC8BYD/rD1PzGig7jbz%2Bph8%2BwgXAHtYfFuAC4DEjT/9m/eERLgAeYP1hJQLAR1l/WIwA8CHWH9YjALzP%2BsOSBIB3WH9YlQDwFusPC/MaKK8aef1NPzzPBcDLrD8szwXAj0ae/s36w3FcAHzH%2BkOHAPAv6w8pAsD/WH%2BoEQC2zfpDkgBg/SFKAOqsP2QJQJr1hzLfAXSNvP6mHy4gAEUjT/9m/eEqfgLKsf7ANwLQYv2B/xOAEOsP/JcAVFh/4AcCkGD9gZ8JwPqsP/AiAVic9Qde4zuAlY28/qYfbucCWJb1B97mAljQyNO/WX8YhgtgNdYf%2BCABWIr1Bz5OANZh/YGHCMAirD/wKAFYgfUHdhCA6Vl/YB%2Bvgc5t5PU3/TA4F8DErD/wjE%2Bfv365%2Bxl42MjTz/LUfRkugPlYf%2BAQAjAZ6w8cRQBmYv2BAwnANKw/cCwBmIa/vAHHEoCZaABwIAGYjAYARxGA%2BWgAcAgBAIgSgCk5AoDnCcCsNAB4kgBMTAOAZwjA3DQA2E0ApqcBwD4CsAINAHYQgEVoAPAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCI%2BvT565e7nwGAG7gAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIOof9Lf87KD/xpwAAAAASUVORK5CYII%3D%22%2C%20%22sizes%22%3A%20%22512x512%22%2C%20%22type%22%3A%20%22image/png%22%2C%20%22purpose%22%3A%20%22any%20maskable%22%7D%5D%7D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حضور">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADFElEQVR4nO3dQa7URhRAURMxhiWSdcA4+8gW2UEGP/oJ8IFuX3e7ynXOCmpw9Up6LsnvPnz+tMFef5x9AOYmIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiJ5f/YB7vD1r7/PPsKTfPzy59lHuJUJRCIgEgGRCIhEQCQCIhHQiCZaWAhoULM0JKBxTdGQgIY2fkMCGtr43zQENK7x69m27d2Hz5/OPsPF7buGpqhnM4Ee7dr1bHM955jL5dN5YQI9xCL1bAJ6hHXq2QR0uKXq2QR0rNXq2QR0oAXr2QR0lDXr2QR0iGXr2eyBuh31XCOdFwLab+XB88oVtpN6XghoD/W8EtDd1PN/ArqPer4joDuo50cCupV63iSgm6jnZ+yBfm/xVeGvCehXDJ7fcoX9lHpuIaC3qedGAnqDem4noO+p5y4C+oZ67iWg/6hnBwH9Sz372ANJJ1l9AqknWjog9XTrBqSeQywakHqOsmJA6jnQcgGp51hrBaSewy20B/Iu7BGWCMjgeZzrX2HqeaiLB6SeR7tyQOp5gssGpJ7nuGZA6nmaCwaknme6WkDqebJL7YGsCp/vIgEZPGe5whWmnhNNH5B6zjV3QOo53cQBqWcEswaknkFMGZB6xjFfQOoZykx7IOkMaJoJpJ4xzfHf+H31zGui7ieYQKvVM5fRA1LP4EYPaKJhvqbRA9o0NLYJAto0NLA5Ato0NKppAmJMAiIREImASAREIiCSOT6mMiwTiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERPIPBoLFMSCcTgUAAAAASUVORK5CYII=">
+<style>
+  :root{
+    --green:#0e7a5f; --green-soft:#e6f3ee; --ink:#15202b; --ink2:#4b5766; --ink3:#8a97a6;
+    --line:#e3e7ee; --bg:#f4f7f9; --amber:#b7791f; --amber-soft:#fdf3e2; --red:#c0392b; --red-soft:#fdecea;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",system-ui,-apple-system,sans-serif}
+  body{padding:14px 14px 84px;max-width:560px;margin:0 auto;min-height:100vh}
+  h1,h2,h3{margin:0}
+  .brand{display:flex;align-items:center;gap:10px;margin:6px 0 16px}
+  .logo{width:42px;height:42px;border-radius:12px;background:var(--green);color:#fff;display:flex;
+    align-items:center;justify-content:center;font-weight:800;font-size:20px}
+  .brand b{font-size:16px}
+  .brand small{display:block;color:var(--ink3);font-size:12px;font-weight:600}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+  .card h2{font-size:15px;margin-bottom:4px}
+  .card p{margin:0;color:var(--ink2);font-size:13px;line-height:1.7}
+  .muted{color:var(--ink3);font-size:12px}
+  label{display:block;font-size:12.5px;font-weight:700;margin:12px 0 6px;color:var(--ink2)}
+  input,select{width:100%;padding:13px 12px;border:1px solid var(--line);border-radius:12px;
+    font-size:15px;background:#fff;color:var(--ink);font-family:inherit}
+  input:focus,select:focus{outline:2px solid #bfe0d5;border-color:#bfe0d5}
+  .btn{width:100%;padding:15px;border:0;border-radius:14px;font-size:15.5px;font-weight:800;
+    font-family:inherit;cursor:pointer;background:var(--green);color:#fff;margin-top:10px}
+  .btn.ghost{background:#fff;color:var(--green);border:1.5px solid var(--green)}
+  .btn.gray{background:#eef2f6;color:var(--ink2)}
+  .btn:disabled{opacity:.5}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;
+    font-size:12px;font-weight:800;background:var(--green-soft);color:var(--green)}
+  .pill.amber{background:var(--amber-soft);color:var(--amber)}
+  .pill.red{background:var(--red-soft);color:var(--red)}
+  .pill.gray{background:#eef2f6;color:var(--ink2)}
+  .big{font-size:26px;font-weight:800;letter-spacing:.5px}
+  .center{text-align:center}
+  .list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px}
+  .item b{font-size:13.5px}
+  .nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid var(--line);
+    display:flex;max-width:560px;margin:0 auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .nav button{flex:1;background:none;border:0;padding:8px 4px;font-family:inherit;font-size:11.5px;
+    font-weight:800;color:var(--ink3);display:flex;flex-direction:column;align-items:center;gap:3px}
+  .nav button.on{color:var(--green)}
+  .nav .ic{font-size:18px;line-height:1}
+  .hide{display:none !important}
+  video{width:100%;border-radius:14px;background:#000;aspect-ratio:1/1;object-fit:cover}
+  .toast{position:fixed;bottom:78px;right:50%;transform:translateX(50%);background:#15202b;color:#fff;
+    padding:11px 16px;border-radius:12px;font-size:13px;font-weight:700;opacity:0;transition:.2s;
+    pointer-events:none;max-width:90%;text-align:center}
+  .toast.show{opacity:1}
+  .toast.err{background:var(--red)}
+  .qr{font-family:ui-monospace,monospace;font-size:34px;letter-spacing:6px;font-weight:800;text-align:center;
+    padding:18px;border:2px dashed var(--green);border-radius:14px;color:var(--green);background:var(--green-soft)}
+  .bar{height:6px;border-radius:99px;background:#eef2f6;overflow:hidden;margin-top:10px}
+  .bar>i{display:block;height:100%;background:var(--green);width:0}
+</style>
+</head>
+<body>
+
+<div class="brand">
+  <div class="logo">Z</div>
+  <div><b>حضور الموظفين</b><small>AC AiR للتكييف والتجارة</small></div>
+</div>
+
+<!-- 1) أول تشغيل: كود الموظف -->
+<section id="scr-setup" class="hide">
+  <div class="card">
+    <h2>أول تشغيل</h2>
+    <p>اكتب كود الموظف بتاعك (نفس الكود اللي في شاشة الموظفين بالبرنامج) — هيتحفظ على الجهاز ده.</p>
+    <label>كود الموظف</label>
+    <input id="setupCode" dir="ltr" placeholder="T-01" autocomplete="off">
+    <button class="btn" id="setupSave">تسجيل الجهاز</button>
+    <div class="muted" id="setupMsg" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- 2) الرئيسية -->
+<section id="scr-home" class="hide">
+  <div class="card center">
+    <div class="muted" id="homeName">—</div>
+    <div class="big" id="homeClock" dir="ltr">--:--</div>
+    <div class="muted" id="homeDate">—</div>
+    <div style="margin-top:12px" id="homeStatus"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="btnIn">تسجيل حضور</button>
+      <button class="btn ghost" id="btnOut">تسجيل انصراف</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn gray" id="btnQr">مسح QR</button>
+      <button class="btn gray" id="btnLoc">تسجيل بالموقع</button>
+    </div>
+    <div class="muted" id="geoMsg" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>سجلي النهاردة</h2>
+    <div class="list" id="todayList"></div>
+  </div>
+</section>
+
+<!-- 3) الماسح -->
+<section id="scr-scan" class="hide">
+  <div class="card">
+    <h2>مسح كود المكتب</h2>
+    <p>وجّه الكاميرا على الشاشة اللي فيها الكود. الكود بيتغير كل دقيقة.</p>
+    <video id="cam" playsinline muted></video>
+    <button class="btn" id="scanStart">تشغيل الكاميرا</button>
+    <label>أو اكتب الكود اللي على الشاشة</label>
+    <input id="manualCode" dir="ltr" placeholder="ABC123" autocomplete="off">
+    <button class="btn ghost" id="manualGo">تأكيد الكود</button>
+    <div class="muted" id="scanMsg" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- 4) سجلي -->
+<section id="scr-mine" class="hide">
+  <div class="card">
+    <h2>سجلي</h2>
+    <p class="muted" id="mineCount"></p>
+    <div class="list" id="mineList"></div>
+  </div>
+</section>
+
+<!-- 5) أوامر الشغل -->
+<section id="scr-orders" class="hide">
+  <div class="card">
+    <h2>أوامر الشغل بتاعتي</h2>
+    <p class="muted">اختار الأمر وسجّل وصولك بالموقع أو إنك خلصت.</p>
+    <div class="list" id="ordersList"></div>
+  </div>
+</section>
+
+<!-- 6) إعدادات -->
+<section id="scr-settings" class="hide">
+  <div class="card">
+    <h2>إعدادات الجهاز</h2>
+    <p class="muted">مكان الشركة والنطاق بيتظبطوا من برنامج الحسابات (شاشة الإعدادات) وبينزلوا هنا تلقائي.</p>
+    <div class="list" id="setInfo"></div>
+    <button class="btn gray" id="setReload">تحديث البيانات من السيرفر</button>
+    <button class="btn ghost" id="setForget">تغيير الموظف على الجهاز</button>
+  </div>
+  <div class="card">
+    <h2>شاشة الكود للمكتب</h2>
+    <p class="muted">افتح الشاشة دي على أي جهاز في المكتب — الكود بيتغير كل 60 ثانية.</p>
+    <button class="btn" id="setQrMode">عرض كود المكتب</button>
+  </div>
+</section>
+
+<!-- 7) شاشة الكود -->
+<section id="scr-qr" class="hide">
+  <div class="card center">
+    <h2>كود الحضور</h2>
+    <p class="muted">الكود بيتغير كل 60 ثانية — الموظف بيصوّره من تطبيق الحضور</p>
+    <div class="qr" id="qrCode">------</div>
+    <div class="bar"><i id="qrBar"></i></div>
+    <div class="muted" id="qrLeft" style="margin-top:8px"></div>
+    <button class="btn gray" id="qrBack">رجوع</button>
+  </div>
+</section>
+
+<nav class="nav" id="navBar">
+  <button data-go="home" class="on"><span class="ic">⌂</span>الرئيسية</button>
+  <button data-go="scan"><span class="ic">▣</span>مسح QR</button>
+  <button data-go="orders"><span class="ic">✦</span>أوامري</button>
+  <button data-go="mine"><span class="ic">≡</span>سجلي</button>
+  <button data-go="settings"><span class="ic">⚙</span>إعدادات</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== إعداد الاتصال ===== */
+const SB_URL = "https://rswiypyrhjkwxjpmdgaw.supabase.co";
+const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJzd2l5cHlyaGprd3hqcG1kZ2F3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0MTM4MjksImV4cCI6MjExMzk4OTgyOX0.TwoftX01MBWzNTl2_Kf1EYaI2E7EqD56EHDGMrEN_8U";
+const COMPANY = "ac-air";
+
+/* المكان الافتراضي: الجيزة — فيصل/الهرم */
+const DEFAULT_PLACE = { lat: 29.997200, lng: 31.156498, radius: 300, secret: "acair-att-2026" };
+
+const LS = {
+  code: "zilks_att_code", name: "zilks_att_name", place: "zilks_att_place",
+  device: "zilks_att_device"
+};
+
+/* ===== أدوات صغيرة ===== */
+const $ = s => document.querySelector(s);
+const N = v => { const x = parseFloat(String(v).replace(/[^\d.-]/g, "")); return isNaN(x) ? 0 : x; };
+function toast(m, err) {
+  const t = $("#toast");
+  t.textContent = m;
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.className = "toast", 3200);
+}
+const pad = n => String(n).padStart(2, "0");
+function todayISO() { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function hhmm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function deviceId() {
+  let d = localStorage.getItem(LS.device);
+  if (!d) { d = "att-" + Math.random().toString(36).slice(2, 8); localStorage.setItem(LS.device, d); }
+  return d;
+}
+function myCode() { return (localStorage.getItem(LS.code) || "").trim().toUpperCase(); }
+
+/* ===== Supabase ===== */
+async function sb(path, opts) {
+  const o = opts || {};
+  const res = await fetch(SB_URL + "/rest/v1/" + path, {
+    method: o.method || "GET",
+    headers: Object.assign({
+      apikey: SB_KEY,
+      Authorization: "Bearer " + SB_KEY,
+      "Content-Type": "application/json"
+    }, o.headers || {}),
+    body: o.body ? JSON.stringify(o.body) : undefined,
+    cache: "no-store"
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error(txt.slice(0, 160) || ("HTTP " + res.status));
+  try { return JSON.parse(txt || "[]"); } catch (e) { return []; }
+}
+async function pullColl(coll, limit) {
+  const q = "app_records?select=doc&company_id=eq." + encodeURIComponent(COMPANY) +
+    "&coll=eq." + encodeURIComponent(coll) + "&order=edited_at.desc&limit=" + (limit || 300);
+  return (await sb(q)).map(r => r.doc).filter(Boolean);
+}
+async function pushDoc(coll, id, doc) {
+  const row = {
+    company_id: COMPANY, coll: coll, id: id, doc: doc,
+    deleted: false, edited_at: new Date().toISOString(), device: deviceId()
+  };
+  await sb("app_records?on_conflict=company_id,coll,id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: [row]
+  });
+}
+
+/* ===== المكان ===== */
+function place() {
+  try {
+    const p = JSON.parse(localStorage.getItem(LS.place) || "null");
+    if (p && p.lat && p.lng) return p;
+  } catch (e) {}
+  return DEFAULT_PLACE;
+}
+function savePlace(p) { localStorage.setItem(LS.place, JSON.stringify(p)); }
+async function loadPlace() {
+  try {
+    const rows = await sb("app_records?select=doc&company_id=eq." + encodeURIComponent(COMPANY) + "&coll=eq.settings&id=eq.company&limit=1");
+    const doc = rows && rows[0] && rows[0].doc;
+    if (doc && doc.lat && doc.lng) {
+      savePlace({ lat: N(doc.lat), lng: N(doc.lng), radius: N(doc.radius) || 300, secret: doc.qrSecret || DEFAULT_PLACE.secret });
+    }
+  } catch (e) {}
+}
+
+/* ===== المسافة ===== */
+function metersBetween(a, b) {
+  const R = 6371000, toRad = x => x * Math.PI / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const s1 = Math.sin(dLat / 2), s2 = Math.sin(dLng / 2);
+  const h = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error("الجهاز مش بيدعم تحديد الموقع"));
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }),
+      e => reject(new Error(e.code === 1 ? "لازم تسمح بالوصول للموقع من إعدادات المتصفح" : "مش قادر أحدد موقعك — جرّب في مكان مفتوح")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+}
+
+/* ===== كود الـQR المتغير ===== */
+function qrWindow(ms) { return Math.floor((ms || Date.now()) / 60000); }
+function hash36(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36).toUpperCase();
+}
+function qrCodeFor(win) {
+  const p = place();
+  return hash36((p.secret || DEFAULT_PLACE.secret) + "|" + win).slice(0, 6).padEnd(6, "0");
+}
+function qrValid(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!c) return false;
+  const w = qrWindow();
+  return c === qrCodeFor(w) || c === qrCodeFor(w - 1);
+}
+
+/* ===== الحضور ===== */
+async function myAttendance() {
+  const all = await pullColl("attendance", 300);
+  const code = myCode();
+  return all.filter(a => String(a.staffId || "").toUpperCase() === code);
+}
+async function record(kind, method, extra) {
+  const code = myCode();
+  if (!code) return toast("سجّل كود الموظف الأول", true);
+  const now = new Date();
+  const id = "att-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
+  const doc = Object.assign({
+    id: id, staffId: code, date: todayISO(), kind: kind, at: now.toISOString(),
+    time: hhmm(now), method: method, by: "تطبيق الحضور", device: deviceId()
+  }, extra || {});
+  if (kind === "in") doc.in = hhmm(now);
+  if (kind === "out") doc.out = hhmm(now);
+  try {
+    await pushDoc("attendance", id, doc);
+    toast(kind === "in" ? "تم تسجيل الحضور ✓" : "تم تسجيل الانصراف ✓");
+    renderHome();
+  } catch (e) {
+    toast("مش قادر أسجل — اتأكد من النت: " + e.message, true);
+  }
+}
+
+async function doLocation(kind) {
+  const msg = $("#geoMsg");
+  msg.textContent = "بحدد موقعك…";
+  try {
+    const pos = await getPosition();
+    const p = place();
+    const d = metersBetween({ lat: p.lat, lng: p.lng }, pos);
+    if (d > (p.radius || 300)) {
+      msg.textContent = "إنت بعيد عن مكان الشركة بحوالي " + d + " متر (المسموح " + (p.radius || 300) + " متر).";
+      return toast("بره نطاق الشركة — " + d + " متر", true);
+    }
+    msg.textContent = "إنت داخل النطاق (" + d + " متر) ✓";
+    await record(kind, "location", { lat: pos.lat, lng: pos.lng, distance: d, accuracy: pos.acc });
+  } catch (e) {
+    msg.textContent = e.message;
+    toast(e.message, true);
+  }
+}
+
+async function doQr(kind, code) {
+  if (!qrValid(code)) { toast("الكود مش صحيح أو انتهت صلاحيته — جرّب تاني", true); return false; }
+  const extra = { qrWindow: qrWindow() };
+  try {
+    const pos = await getPosition();
+    extra.lat = pos.lat; extra.lng = pos.lng;
+  } catch (e) {}
+  await record(kind, "qr", extra);
+  return true;
+}
+
+/* ===== الرسم ===== */
+let screen = "home";
+function go(name) {
+  screen = name;
+  ["setup", "home", "scan", "mine", "orders", "settings", "qr"].forEach(s => {
+    const el = $("#scr-" + s);
+    if (el) el.classList.toggle("hide", s !== name);
+  });
+  document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.go === name));
+  const nb = $("#navBar");
+  if (nb) nb.style.display = myCode() ? "flex" : "none";
+  if (name === "home") renderHome();
+  if (name === "mine") renderMine();
+  if (name === "orders") renderOrders();
+  if (name === "settings") renderSettings();
+  if (name === "qr") startQrScreen();
+  if (name === "scan") stopCam();
+}
+
+function tickClock() {
+  const d = new Date();
+  const c = $("#homeClock");
+  if (c) c.textContent = hhmm(d) + ":" + pad(d.getSeconds());
+  const dt = $("#homeDate");
+  if (dt) dt.textContent = d.toLocaleDateString("ar-EG", { weekday: "long", day: "2-digit", month: "long" });
+}
+
+async function renderHome() {
+  const code = myCode();
+  $("#homeName").textContent = localStorage.getItem(LS.name) || code || "—";
+  tickClock();
+  const st = $("#homeStatus");
+  const list = $("#todayList");
+  st.innerHTML = '<span class="pill gray">بجيب سجلك…</span>';
+  try {
+    const mine = await myAttendance();
+    const today = mine.filter(a => a.date === todayISO());
+    const inRec = today.filter(a => a.kind === "in").sort((a, b) => String(a.at).localeCompare(String(b.at)))[0];
+    const outRec = today.filter(a => a.kind === "out").sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+    if (inRec && !outRec) st.innerHTML = '<span class="pill">إنت في الشغل — من ' + (inRec.time || inRec.in || "") + '</span>';
+    else if (inRec && outRec) st.innerHTML = '<span class="pill amber">خلصت النهاردة — ' + (inRec.time || "") + ' إلى ' + (outRec.time || "") + '</span>';
+    else st.innerHTML = '<span class="pill red">مسجلتش حضور النهاردة</span>';
+    list.innerHTML = today.length
+      ? today.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(a =>
+          '<div class="item"><span>' + (a.kind === "in" ? "حضور" : "انصراف") + '</span><b dir="ltr">' + (a.time || "") +
+          '</b><span class="muted">' + (a.method === "qr" ? "QR" : "موقع") + '</span></div>').join("")
+      : '<div class="muted">مفيش تسجيل النهاردة.</div>';
+  } catch (e) {
+    st.innerHTML = '<span class="pill red">مفيش اتصال بالسيرفر</span>';
+    list.innerHTML = '<div class="muted">اتأكد من النت وجرّب تحديث.</div>';
+  }
+}
+
+async function renderMine() {
+  const box = $("#mineList");
+  box.innerHTML = '<div class="muted">بجيب السجل…</div>';
+  try {
+    const mine = await myAttendance();
+    const byDate = {};
+    mine.forEach(a => { (byDate[a.date] = byDate[a.date] || []).push(a); });
+    const days = Object.keys(byDate).sort().reverse().slice(0, 30);
+    $("#mineCount").textContent = days.length ? (days.length + " يوم مسجل") : "";
+    box.innerHTML = days.length ? days.map(d => {
+      const recs = byDate[d].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      const inR = recs.filter(a => a.kind === "in")[0], outR = recs.filter(a => a.kind === "out").slice(-1)[0];
+      return '<div class="item"><span class="muted">' + d + '</span><b dir="ltr">' +
+        (inR ? (inR.time || "") : "—") + " → " + (outR ? (outR.time || "") : "—") + '</b></div>';
+    }).join("") : '<div class="muted">مفيش تسجيلات لسه.</div>';
+  } catch (e) {
+    box.innerHTML = '<div class="muted">مش قادر أجيب السجل — ' + e.message + '</div>';
+  }
+}
+
+async function myStaffId() {
+  try {
+    const staff = await pullColl("staff", 200);
+    const code = myCode();
+    const me = staff.filter(s => String(s.code || "").toUpperCase() === code)[0];
+    if (me) {
+      if (me.name) localStorage.setItem(LS.name, me.name);
+      return me.id;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function renderOrders() {
+  const box = $("#ordersList");
+  box.innerHTML = '<div class="muted">بجيب أوامر الشغل…</div>';
+  try {
+    const sid = await myStaffId();
+    const orders = await pullColl("workOrders", 300);
+    const mine = orders.filter(o => sid && o.techId === sid && o.status !== "done" && o.status !== "cancel");
+    const events = await pullColl("wo_events", 300);
+    box.innerHTML = mine.length ? mine.map(o => {
+      const evs = events.filter(e => e.woId === o.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      const arrived = evs.filter(e => e.kind === "arrive").slice(-1)[0];
+      const done = evs.filter(e => e.kind === "done").slice(-1)[0];
+      return '<div class="item" style="display:block">' +
+        '<div style="display:flex;justify-content:space-between"><b>' + o.no + ' — ' + (o.client || "") + '</b>' +
+        '<span class="pill ' + (o.status === "active" ? "amber" : "gray") + '">' + (o.status === "active" ? "شغال" : "جديد") + '</span></div>' +
+        '<div class="muted" style="margin:6px 0">' + (o.notes || "") + '</div>' +
+        '<div class="row" style="margin-top:6px">' +
+          '<button class="btn ghost" data-arrive="' + o.id + '" style="padding:10px;font-size:13px">' + (arrived ? "وصلت " + arrived.time : "وصلت الموقع") + '</button>' +
+          '<button class="btn" data-done="' + o.id + '" style="padding:10px;font-size:13px">' + (done ? "خلصت " + done.time : "خلصت") + '</button>' +
+        '</div></div>';
+    }).join("") : '<div class="muted">مفيش أوامر شغل مفتوحة عليك.</div>';
+  } catch (e) {
+    box.innerHTML = '<div class="muted">مش قادر أجيب الأوامر — ' + e.message + '</div>';
+  }
+}
+
+async function woEvent(woId, kind) {
+  try {
+    const pos = await getPosition();
+    const p = place();
+    const d = metersBetween({ lat: p.lat, lng: p.lng }, pos);
+    const now = new Date();
+    const id = "woe-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
+    await pushDoc("wo_events", id, {
+      id: id, woId: woId, staffId: myCode(), kind: kind, at: now.toISOString(),
+      time: hhmm(now), date: todayISO(), lat: pos.lat, lng: pos.lng, distance: d, accuracy: pos.acc, by: "تطبيق الحضور"
+    });
+    toast(kind === "arrive" ? "اتسجل وصولك ✓" : "اتسجل إنك خلصت ✓");
+    renderOrders();
+  } catch (e) {
+    toast("مش قادر أسجل — " + e.message, true);
+  }
+}
+
+function renderSettings() {
+  const p = place();
+  $("#setInfo").innerHTML =
+    '<div class="item"><span>كود الموظف</span><b dir="ltr">' + (myCode() || "—") + '</b></div>' +
+    '<div class="item"><span>اسم المكان</span><b>' + (localStorage.getItem(LS.name) || "—") + '</b></div>' +
+    '<div class="item"><span>مكان الشركة</span><b dir="ltr">' + p.lat.toFixed(6) + ", " + p.lng.toFixed(6) + '</b></div>' +
+    '<div class="item"><span>النطاق</span><b>' + (p.radius || 300) + ' متر</b></div>' +
+    '<div class="item"><span>الجهاز</span><b dir="ltr">' + deviceId() + '</b></div>';
+}
+
+/* شاشة الكود للمكتب */
+let qrTimer = null;
+function startQrScreen() {
+  clearInterval(qrTimer);
+  const paint = () => {
+    const w = qrWindow();
+    const left = 60 - Math.floor((Date.now() % 60000) / 1000);
+    $("#qrCode").textContent = qrCodeFor(w);
+    $("#qrBar").style.width = Math.round(((60 - left) / 60) * 100) + "%";
+    $("#qrLeft").textContent = "بيتغير بعد " + left + " ثانية";
+  };
+  paint();
+  qrTimer = setInterval(paint, 1000);
+}
+
+/* الكاميرا */
+let camStream = null;
+async function startCam() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const v = $("#cam");
+    v.srcObject = camStream;
+    await v.play();
+    $("#scanMsg").textContent = "الكاميرا شغالة — قرّب الكود.";
+    scanLoop();
+  } catch (e) {
+    $("#scanMsg").textContent = "مش قادر أفتح الكاميرا (" + e.message + ") — اكتب الكود اللي على الشاشة.";
+  }
+}
+function stopCam() {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+let scanning = false;
+async function scanLoop() {
+  if (scanning) return;
+  scanning = true;
+  const v = $("#cam");
+  if (!("BarcodeDetector" in window)) {
+    $("#scanMsg").textContent = "المتصفح ده مش بيدعم قراءة QR — اكتب الكود اللي على الشاشة.";
+    scanning = false;
+    return;
+  }
+  const det = new window.BarcodeDetector({ formats: ["qr_code"] });
+  const loop = async () => {
+    if (!camStream) { scanning = false; return; }
+    try {
+      const codes = await det.detect(v);
+      if (codes && codes.length) {
+        const raw = String(codes[0].rawValue || "").trim().toUpperCase();
+        const val = raw.indexOf("ATT:") === 0 ? raw.slice(4) : raw;
+        if (qrValid(val)) {
+          const kind = $("#scanKind") ? $("#scanKind").value : "in";
+          stopCam();
+          scanning = false;
+          if (await doQr(kind, val)) go("home");
+          return;
+        }
+      }
+    } catch (e) {}
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+/* ===== ربط الأزرار ===== */
+$("#setupSave").onclick = () => {
+  const code = $("#setupCode").value.trim().toUpperCase();
+  if (!/^[A-Z0-9\-]{2,12}$/.test(code)) return toast("اكتب كود صحيح زي T-01", true);
+  localStorage.setItem(LS.code, code);
+  toast("اتحفظ الكود " + code);
+  myStaffId().then(() => { go("home"); });
+};
+$("#btnIn").onclick = () => doLocation("in");
+$("#btnOut").onclick = () => doLocation("out");
+$("#btnQr").onclick = () => go("scan");
+$("#btnLoc").onclick = () => { $("#geoMsg").textContent = "بنستخدم موقعك — اسمح بالوصول للموقع."; doLocation("in"); };
+$("#scanStart").onclick = startCam;
+$("#manualGo").onclick = async () => {
+  const c = $("#manualCode").value.trim().toUpperCase();
+  if (!c) return toast("اكتب الكود", true);
+  if (await doQr("in", c)) go("home");
+};
+$("#setReload").onclick = async () => { await loadPlace(); await myStaffId(); renderSettings(); toast("اتحدث"); };
+$("#setForget").onclick = () => { localStorage.removeItem(LS.code); localStorage.removeItem(LS.name); go("setup"); };
+$("#setQrMode").onclick = () => go("qr");
+$("#qrBack").onclick = () => { clearInterval(qrTimer); go("settings"); };
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => go(b.dataset.go));
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("[data-arrive]");
+  if (a) return woEvent(a.dataset.arrive, "arrive");
+  const d = e.target.closest && e.target.closest("[data-done]");
+  if (d) return woEvent(d.dataset.done, "done");
+});
+
+/* ===== التشغيل ===== */
+(async function boot() {
+  if ("serviceWorker" in navigator) {
+    try { await navigator.serviceWorker.register("sw.js"); } catch (e) {}
+  }
+  const code = myCode();
+  $("#navBar").style.display = code ? "flex" : "none";
+  if (!code) { go("setup"); return; }
+  await loadPlace();
+  await myStaffId();
+  go("home");
+  setInterval(tickClock, 1000);
+})();
+</script>
+</body>
+</html>
