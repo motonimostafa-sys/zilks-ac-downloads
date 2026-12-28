@@ -195,6 +195,7 @@ const COMPANY = "ac-air";
 /* المكان الافتراضي: الجيزة — فيصل/الهرم */
 const DEFAULT_PLACE = { lat: 29.997200, lng: 31.156498, radius: 300, secret: "acair-att-2026" };
 
+let CACHED_STAFF_ID = null;
 const LS = {
   code: "zilks_att_code", name: "zilks_att_name", place: "zilks_att_place",
   device: "zilks_att_device"
@@ -314,7 +315,15 @@ function qrValid(code) {
 async function myAttendance() {
   const all = await pullColl("attendance", 300);
   const code = myCode();
-  return all.filter(a => String(a.staffId || "").toUpperCase() === code);
+  const seen = {}, uniq = [];
+  all.forEach(a => {
+    if (!a) return;
+    const k = String(a.id || (a.staffId + "|" + a.date + "|" + a.kind + "|" + a.time));
+    if (seen[k]) return;
+    seen[k] = 1;
+    uniq.push(a);
+  });
+  return uniq.filter(a => String(a.staffId || "").toUpperCase() === code || String(a.staffCode || "").toUpperCase() === code);
 }
 async function record(kind, method, extra) {
   const code = myCode();
@@ -322,7 +331,7 @@ async function record(kind, method, extra) {
   const now = new Date();
   const id = "att-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
   const doc = Object.assign({
-    id: id, staffId: code, date: todayISO(), kind: kind, at: now.toISOString(),
+    id: id, staffId: CACHED_STAFF_ID || code, staffCode: code, date: todayISO(), kind: kind, at: now.toISOString(),
     time: hhmm(now), method: method, by: "تطبيق الحضور", device: deviceId()
   }, extra || {});
   if (kind === "in") doc.in = hhmm(now);
@@ -446,6 +455,7 @@ async function myStaffId() {
     const me = staff.filter(s => String(s.code || "").toUpperCase() === code)[0];
     if (me) {
       if (me.name) localStorage.setItem(LS.name, me.name);
+      CACHED_STAFF_ID = me.id;
       return me.id;
     }
   } catch (e) {}
@@ -458,7 +468,17 @@ async function renderOrders() {
   try {
     const sid = await myStaffId();
     const orders = await pullColl("workOrders", 300);
-    const mine = orders.filter(o => sid && o.techId === sid && o.status !== "done" && o.status !== "cancel");
+    /* نفس الأمر ممكن يكون له أكتر من صف (جهازين عملوا نفس الرقم) — بناخد واحد بس لكل رقم */
+    const uniq = {};
+    orders.forEach(o => {
+      const k = String(o.no || o.id || "");
+      const prev = uniq[k];
+      if (!prev) { uniq[k] = o; return; }
+      const score = x => (String(x.notes || "").length) + (x.invoiceNo ? 5 : 0) + (x.serial ? 5 : 0);
+      if (score(o) > score(prev)) uniq[k] = o;
+    });
+    const mine = Object.keys(uniq).map(k => uniq[k])
+      .filter(o => sid && o.techId === sid && o.status !== "done" && o.status !== "cancel");
     const events = await pullColl("wo_events", 300);
     box.innerHTML = mine.length ? mine.map(o => {
       const evs = events.filter(e => e.woId === o.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
@@ -486,7 +506,7 @@ async function woEvent(woId, kind) {
     const now = new Date();
     const id = "woe-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
     await pushDoc("wo_events", id, {
-      id: id, woId: woId, staffId: myCode(), kind: kind, at: now.toISOString(),
+      id: id, woId: woId, staffId: CACHED_STAFF_ID || myCode(), staffCode: myCode(), kind: kind, at: now.toISOString(),
       time: hhmm(now), date: todayISO(), lat: pos.lat, lng: pos.lng, distance: d, accuracy: pos.acc, by: "تطبيق الحضور"
     });
     toast(kind === "arrive" ? "اتسجل وصولك ✓" : "اتسجل إنك خلصت ✓");
