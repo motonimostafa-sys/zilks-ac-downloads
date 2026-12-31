@@ -282,6 +282,11 @@ const ACT = {
 
 /* ---------- التشغيل ---------- */
 window.closeSheet = closeSheet;
+/* على الآيفون الكيبورد بيغطي الخانة — نقرّبها في النص لما تتفتح */
+document.addEventListener("focusin", e => {
+  if (!e.target || !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  setTimeout(() => { try { e.target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {} }, 320);
+});
 $("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 $("#lDo").onclick = async () => {
   const err = $("#lErr"); err.classList.remove("on");
