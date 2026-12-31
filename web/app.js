@@ -831,9 +831,28 @@ function vStaff() {
       <div class="s">${esc(s.code || "")} · ${esc(s.kind === "tech" ? "فني" : s.kind === "sales" ? "سيلز" : s.kind === "office" ? "إداري" : (s.kind || "موظف"))}${s.phone ? " · " + esc(s.phone) : ""}</div></div>
       <div class="amt">${showMoney() ? fmt(s.salary) : ""}</div></div>`).join("") || '<div class="empty">مفيش موظفين</div>'}</div>`;
 }
+/* سجلات تطبيق الحضور القديم بتيجي حضور/انصراف كل واحد لوحده — بنجمعهم يوم واحد لكل موظف
+   (نفس منطق mergedAttendance في البرنامج) */
+function attendanceMerged() {
+  const out = [], groups = {};
+  (STATE.attendance || []).forEach(a => {
+    if (!a) return;
+    if (a.kind === "in" || a.kind === "out") {
+      const key = String(a.staffId) + "|" + a.date;
+      const g = groups[key] || (groups[key] = { id: "attapp-" + key, staffId: a.staffId, date: a.date, in: "", out: "", by: "تطبيق الموظف", method: a.method || "" });
+      const t = a.time || (a.at ? new Date(a.at).toTimeString().slice(0, 5) : "");
+      if (a.kind === "in") { if (!g.in || (t && t < g.in)) g.in = t; }
+      else { if (!g.out || (t && t > g.out)) g.out = t; }
+      return;
+    }
+    out.push(a);
+  });
+  Object.keys(groups).forEach(k => out.push(groups[k]));
+  return out;
+}
 function vAttendance() {
   const s = SUBS.attendance || "people";
-  const recs = (STATE.attendance || []).filter(a => monthKey(a.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const recs = attendanceMerged().filter(a => monthKey(a.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const head = monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }]) +
     `<button class="btn" data-act="newAttendance" style="margin-bottom:10px">+ تسجيل حضور</button>`;
   if (s === "log") {
