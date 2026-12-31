@@ -495,6 +495,7 @@ function bind() {
   document.querySelectorAll("[data-staff]").forEach(r => r.onclick = () => openStaff(r.dataset.staff));
   document.querySelectorAll("[data-pay]").forEach(r => r.onclick = () => openPay(r.dataset.pay));
   document.querySelectorAll("[data-quote]").forEach(r => r.onclick = () => openQuote(r.dataset.quote));
+  document.querySelectorAll("[data-wo-set]").forEach(b => b.onclick = () => setWoStatus(b.dataset.woSet, b.dataset.woTo));
 }
 function openInvoice(id) {
   const i = (STATE.invoices || []).find(x => String(x.id) === String(id)); if (!i) return;
@@ -740,6 +741,8 @@ const ACT = {
       } catch (e) { err.textContent = e.message; err.classList.add("on"); }
     };
   },
+  async checkIn() { await selfAttend("in"); },
+  async checkOut() { await selfAttend("out"); },
   newExpense() {
     sheet(`<h2>مصروف جديد</h2><p class="sub">بيتحسب على بنده في الدليل وبيقلّل الخزينة</p>
       <div class="field"><label>البند</label><select id="xCat">${Object.keys(EXP_CATS).map(k => `<option value="${k}">${EXP_CATS[k]}</option>`).join("")}</select></div>
@@ -850,7 +853,26 @@ function attendanceMerged() {
   Object.keys(groups).forEach(k => out.push(groups[k]));
   return out;
 }
+/* الموظف (مش المدير) بيسجّل حضوره بس — مفيش ساعات ولا إجماليات */
+function myStaff() {
+  if (!ME) return null;
+  const list = STATE.staff || [];
+  return list.find(x => String(x.userId || "") === String(ME.id)) ||
+         list.find(x => String(x.name || "").trim() === String(ME.name || "").trim()) || null;
+}
+function vMyAttendance() {
+  const me = myStaff();
+  const todayRec = attendanceMerged().filter(a => a.date === today() && String(a.staffId) === String(me ? me.id : "__none"))[0];
+  const has = todayRec || {};
+  return `<div class="card"><h3>حضور النهاردة</h3><p class="sub">${esc(me ? me.name : ME.name || "")} · ${esc(today())}</p>
+    <div class="row"><div class="t">حضور</div><div class="amt">${has.in ? esc(has.in) : "لسه"}</div></div>
+    <div class="row"><div class="t">انصراف</div><div class="amt">${has.out ? esc(has.out) : "لسه"}</div></div></div>
+    <button class="btn" data-act="checkIn" style="margin-bottom:8px">تسجيل حضور</button>
+    <button class="btn ghost" data-act="checkOut">تسجيل انصراف</button>
+    <div class="card" style="margin-top:12px"><p class="sub" style="margin:0">الساعات والإجماليات بتظهر للمدير بس.</p></div>`;
+}
 function vAttendance() {
+  if (!isAdmin()) return vMyAttendance();
   const s = SUBS.attendance || "people";
   const recs = attendanceMerged().filter(a => monthKey(a.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const head = monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }]) +
@@ -878,11 +900,30 @@ function payrollRows() {
     return { st: st, rec: rec, base: base, bonus: bonus, ded: ded, adv: adv, pen: pen, net: base + bonus - ded, paid: !!(rec && rec.paid) };
   }).sort((a, b) => b.net - a.net);
 }
+function payrollSheetHTML() {
+  const days = {};
+  attendanceMerged().filter(a => monthKey(a.date) === MONTH).forEach(a => {
+    const k = String(a.staffId);
+    (days[k] = days[k] || []).push(a);
+  });
+  return `<div class="card"><h3>كشف حضور ${esc(monthLabel(MONTH))}</h3><p class="sub">كل يوم بساعاته + إجمالي الشهر — للمدير</p></div>` +
+    staffList().map(st => {
+      const mine = (days[String(st.id)] || []).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const tot = mine.reduce((a, x) => a + hoursOf(x), 0);
+      return `<div class="card"><h3>${esc(st.name)}</h3><p class="sub">${mine.length} يوم · ${tot} ساعة · ${showMoney() ? "المرتب " + fmt(st.salary) : ""}</p>
+        ${mine.map(a => `<div class="row"><div class="t">${esc(String(a.date || "").slice(0, 10))}</div><div class="amt">${esc(a.in || "—")} → ${esc(a.out || "—")} · ${hoursOf(a)} س</div></div>`).join("") || '<div class="empty">مفيش حضور الشهر ده</div>'}
+        <div class="row"><div class="t"><b>إجمالي الشهر</b></div><div class="amt"><b>${tot} ساعة</b></div></div></div>`;
+    }).join("");
+}
 function vPayroll() {
+  if (!isAdmin()) return `<div class="card"><h3>المرتبات</h3><p class="sub">الشاشة دي للمدير.</p></div>`;
+  if ((SUBS.payroll || "rows") === "sheet") {
+    return subBar("payroll", [{ k: "rows", t: "المرتبات" }, { k: "sheet", t: "كشف الشهر" }]) + monthBar() + payrollSheetHTML();
+  }
   const rows = payrollRows();
   const due = rows.reduce((a, r) => a + r.net, 0);
   const paid = rows.filter(r => r.paid).reduce((a, r) => a + r.net, 0);
-  return monthBar() + `<div class="kpis">${moneyTile("مستحق الشهر", due)}${moneyTile("المدفوع", paid)}${moneyTile("المتبقي", due - paid)}${countTile("عدد الموظفين", rows.length)}</div>
+  return subBar("payroll", [{ k: "rows", t: "المرتبات" }, { k: "sheet", t: "كشف الشهر" }]) + monthBar() + `<div class="kpis">${moneyTile("مستحق الشهر", due)}${moneyTile("المدفوع", paid)}${moneyTile("المتبقي", due - paid)}${countTile("عدد الموظفين", rows.length)}</div>
     <div class="card"><h3>مرتبات ${esc(monthLabel(MONTH))}</h3><p class="sub">الأساسي + الإضافي − الخصم · السلف والجزاءات معلومة جانبية</p>
     ${rows.map(r => `<div class="row" data-pay="${esc(r.st.id)}"><div><div class="t">${esc(r.st.name)}</div>
       <div class="s">${showMoney() ? fmt(r.base) + (r.bonus ? " + " + fmt(r.bonus) : "") + (r.ded ? " − " + fmt(r.ded) : "") : ""}${r.adv ? " · سلفة " + (showMoney() ? fmt(r.adv) : "") : ""}${r.pen ? " · جزاء " + (showMoney() ? fmt(r.pen) : "") : ""}</div></div>
@@ -1030,7 +1071,34 @@ function vReturns() {
     <div class="card"><h3>مرتجعات المبيعات</h3><p class="sub">بترجّع الكمية للمخزون وبتقلّل الإيراد</p>
     ${list.map(r => `<div class="row"><div><div class="t">${esc(r.no || "")} — ${esc(r.party || "")}</div><div class="s">${esc(String(r.date || "").slice(0, 10))} · فاتورة ${esc(r.invNo || "—")} · ${(r.items || []).length} بند</div></div><div class="amt">${showMoney() ? fmt(retAmount(r)) : ""}</div></div>`).join("") || '<div class="empty">مفيش مرتجعات</div>'}</div>`;
 }
+function vMyOrders() {
+  const me = myStaff();
+  const mine = (STATE.workOrders || []).filter(w => me && String(w.techId) === String(me.id));
+  const open = mine.filter(w => w.status === "new" || w.status === "active").sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return `<div class="card"><h3>أوامر الشغل بتاعتك</h3><p class="sub">${esc(me ? me.name : ME.name || "")} · بتظهر هنا لحد ما تقفلها</p></div>` +
+    (open.length ? open.map(w => `<div class="card">
+      <h3>${esc(w.no)} — ${esc(w.client || "")}</h3>
+      <p class="sub">${esc(String(w.date || "").slice(0, 10))} · ${esc(WO_TYPES[w.type] || w.type || "")} · <span class="chip ${w.status === "active" ? "mid" : ""}">${WO_STATUS[w.status] || w.status}</span></p>
+      ${w.serial ? `<div class="row"><div class="t">السيريال</div><div class="amt" style="direction:ltr">${esc(w.serial)}</div></div>` : ""}
+      ${w.notes ? `<div class="row"><div class="t">${esc(w.notes)}</div></div>` : ""}
+      ${w.status === "new" ? `<button class="btn" data-wo-set="${esc(w.id)}" data-wo-to="active" style="margin-top:10px">وصلت — بدأت الشغل</button>` : ""}
+      ${w.status === "active" ? `<button class="btn" data-wo-set="${esc(w.id)}" data-wo-to="done" style="margin-top:10px">خلص</button>` : ""}
+      ${w.status === "new" || w.status === "active" ? `<button class="btn ghost" data-wo-set="${esc(w.id)}" data-wo-to="cancel" style="margin-top:8px">اتلغى</button>` : ""}
+    </div>`).join("") : `<div class="card"><p class="sub" style="margin:0">مفيش أوامر شغل مفتوحة عليك دلوقتي.</p></div>`);
+}
+async function setWoStatus(id, to) {
+  const w = (STATE.workOrders || []).find(x => String(x.id) === String(id));
+  if (!w) return;
+  const doc = Object.assign({}, w, { status: to });
+  try {
+    await upsert([{ coll: "workOrders", id: doc.id, doc: doc }]);
+    Object.assign(w, doc);
+    toast(to === "active" ? "اتسجل إنك وصلت" : to === "done" ? "اتقفل الأمر" : "اتلغى الأمر");
+    render();
+  } catch (e) { toast("مش قادر أحفظ: " + e.message); }
+}
 function vWorkorders() {
+  if (!isAdmin()) return vMyOrders();
   const list = (STATE.workOrders || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const by = {}; list.forEach(w => by[w.status] = (by[w.status] || 0) + 1);
   return `<button class="btn" data-act="newWorkorder" style="margin-bottom:10px">+ أمر شغل جديد</button>
@@ -1228,6 +1296,24 @@ function returnedQty(invNo, idx) {
     const l = (r.items || []).find(x => Number(x.idx) === Number(idx));
     return a + (l ? num(l.qty) : 0);
   }, 0);
+}
+
+/* تسجيل حضور/انصراف لنفس الموظف — نفس شكل سجل البرنامج (in/out في سجل واحد لليوم) */
+function nowHHMM() { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+async function selfAttend(which) {
+  const me = myStaff();
+  if (!me) { toast("حسابك مش مربوط بموظف — كلّم المدير"); return; }
+  const existing = (STATE.attendance || []).find(a => a.date === today() && String(a.staffId) === String(me.id) && a.kind !== "in" && a.kind !== "out");
+  const doc = existing ? Object.assign({}, existing) : { id: "att" + Date.now().toString(36), staffId: me.id, date: today(), in: "", out: "", by: ME.name, createdBy: ME.name, createdById: ME.id };
+  doc[which] = nowHHMM();
+  doc.by = ME.name;
+  try {
+    await upsert([{ coll: "attendance", id: doc.id, doc: doc }]);
+    const i = (STATE.attendance || []).findIndex(a => String(a.id) === String(doc.id));
+    if (i >= 0) STATE.attendance[i] = doc; else (STATE.attendance = STATE.attendance || []).push(doc);
+    toast(which === "in" ? "اتسجل حضورك " + doc.in : "اتسجل انصرافك " + doc.out);
+    render();
+  } catch (e) { toast("مش قادر أسجل: " + e.message); }
 }
 
 /* ---------- خريطة الشاشات ---------- */
