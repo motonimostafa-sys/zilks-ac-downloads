@@ -186,8 +186,9 @@
     <div class="list" id="setInfo"></div>
     <button class="btn gray" id="setReload">تحديث البيانات من السيرفر</button>
     <button class="btn ghost" id="setForget">تغيير الموظف على الجهاز</button>
+    <button class="btn ghost" id="setMgrOpen">دخول المدير</button>
   </div>
-  <div class="card" id="mgrLoginCard">
+  <div class="card hide" id="mgrLoginCard">
     <h2>دخول المدير</h2>
     <p class="muted">بس المدير بيفتح الإذونات وشيت الشهر. ادخل ببيانات البرنامج.</p>
     <label>اسم المستخدم</label>
@@ -688,12 +689,29 @@ async function scanLoop() {
 }
 
 /* ===== ربط الأزرار ===== */
-$("#setupSave").onclick = () => {
+$("#setupSave").onclick = async () => {
   const code = $("#setupCode").value.trim().toUpperCase();
   if (!/^[A-Z0-9\-]{2,12}$/.test(code)) return toast("اكتب كود صحيح زي T-01", true);
-  setCode(code);
-  toast("اتحفظ الكود " + code);
-  myStaffId().then(() => { go("home"); });
+  const btn = $("#setupSave");
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = "بتأكد من الكود…";
+  try {
+    const staff = await pullColl("staff", 200);
+    const me = staff.filter(s => String(s.code || "").toUpperCase() === code)[0];
+    if (!me) { toast("الكود ده مش موجود في السيستم — راجع الكود مع المكتب", true); return; }
+    setCode(code);
+    if (me.name) localStorage.setItem(LS.name, me.name);
+    localStorage.removeItem(MGR_KEY);
+    toast("اتحفظ الكود " + code);
+    myStaffId().then(() => { go("home"); });
+  } catch (e) {
+    toast("مش قادر أتأكد من الكود — " + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
 };
 $("#btnIn").onclick = () => doLocation("in");
 $("#btnOut").onclick = () => doLocation("out");
@@ -707,8 +725,16 @@ $("#manualGo").onclick = async () => {
   if (await doQr(kind, c)) go("home");
 };
 $("#setReload").onclick = async () => { await loadPlace(); await myStaffId(); renderSettings(); toast("اتحدث"); };
-$("#setForget").onclick = () => { localStorage.removeItem(LS.code); localStorage.removeItem(LS.name); go("setup"); };
+$("#setForget").onclick = () => { localStorage.removeItem(LS.code); localStorage.removeItem(LS.name); localStorage.removeItem(MGR_KEY); document.cookie = "attcode=;path=/;max-age=0"; go("setup"); };
 $("#setQrMode").onclick = () => go("qr");
+const mgrOpenBtn = $("#setMgrOpen");
+if (mgrOpenBtn) mgrOpenBtn.onclick = () => {
+  const c = $("#mgrLoginCard");
+  if (!c) return;
+  c.classList.remove("hide");
+  mgrOpenBtn.classList.add("hide");
+  const u = $("#mgrUser"); if (u) u.focus();
+};
 $("#qrBack").onclick = () => { clearInterval(qrTimer); go("settings"); };
 document.querySelectorAll(".nav button").forEach(b => b.onclick = () => {
   if (!myCode() && b.dataset.go !== "settings") { go("setup"); return toast("اكتب كود الموظف الأول", true); }
@@ -722,7 +748,7 @@ document.addEventListener("click", e => {
 });
 
 /* ===== التحديث التلقائي ===== */
-const BUILD = "2027-01-01-b";
+const BUILD = "2027-01-01-c";
 (async function selfUpdate() {
   try {
     if (sessionStorage.getItem("upd_chk") === "1") return;
@@ -977,7 +1003,7 @@ async function managerSignIn() {
     const h = await hashPassC(pw, rec.salt || "");
     if (h !== rec.hash) { msg.textContent = "اسم المستخدم أو كلمة السر غلط"; return; }
     if (String(rec.role || "").toLowerCase() !== "admin") { msg.textContent = "الحساب ده مش مدير"; return; }
-    localStorage.setItem(MGR_KEY, String(rec.username || u));
+    localStorage.setItem(MGR_KEY, JSON.stringify({ code: myCode(), user: String(rec.username || u) }));
     localStorage.setItem("zilks_att_mgrname", String(rec.name || rec.username || u));
     msg.textContent = "تمام — إنت داخل كمدير";
     $("#mgrPass").value = "";
@@ -986,14 +1012,23 @@ async function managerSignIn() {
     renderHome();
   } catch (e) { msg.textContent = "مش قادر أتأكد — " + e.message; }
 }
+function mgrRecord() {
+  try {
+    const raw = localStorage.getItem(MGR_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    return (o && o.code) ? o : null;
+  } catch (e) { return null; }
+}
 const _resolveManager = resolveManager;
 resolveManager = async function () {
   await _resolveManager();
-  if (!IS_MANAGER) IS_MANAGER = !!localStorage.getItem(MGR_KEY);
-  const card = $("#mgrLoginCard");
-  if (card) {
-    card.classList.toggle("hide", IS_MANAGER);
+  if (!IS_MANAGER) {
+    const m = mgrRecord();
+    IS_MANAGER = !!(m && String(m.code) === myCode());
   }
+  const card = $("#mgrLoginCard");
+  if (card && IS_MANAGER) card.classList.add("hide");
   return IS_MANAGER;
 };
 document.addEventListener("click", function (e) {
@@ -1005,7 +1040,7 @@ document.addEventListener("click", function (e) {
   if (!myCode()) return;
   await resolveManager();
   await renderHome();
-  const card = $("#mgrLoginCard"); if (card) card.classList.toggle("hide", IS_MANAGER);
+  const card = $("#mgrLoginCard"); if (card && IS_MANAGER) card.classList.add("hide");
 })();
 </script><script>
 /* ===== أوامر الشغل: تحديث الحالة في السيستم ===== */
