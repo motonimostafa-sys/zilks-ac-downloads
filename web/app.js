@@ -119,10 +119,13 @@ const NAV = [
 ];
 function paintNav() {
   const onTab = NAV.some(n => n.id === VIEW) ? VIEW : "";
-  $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.d ? `<svg viewBox="0 0 24 24"><path d="${n.d}"/></svg>` : n.g}</span>${n.t}</button>`).join("");
+  const list = isAdmin() ? NAV : NAV.filter(n => ENTRY_ALLOWED[n.id]);
+  $("#nav").innerHTML = list.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.d ? `<svg viewBox="0 0 24 24"><path d="${n.d}"/></svg>` : n.g}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
 const NO_ENTRY = { cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, payroll: 1, reports: 1, analytics: 1, dashboard: 1, purchases: 1 };
+/* صلاحية «إدخال بيانات»: الشاشات دي بس. أي حاجة تانية للمدير. */
+const ENTRY_ALLOWED = { entry: 1, invoices: 1, complaints: 1, parties: 1 };
 const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين", dashboard: "لوحة التحليلات", analytics: "التحليلات", reports: "التقارير", settings: "الإعدادات", api: "API", fbpost: "نشر عرض" };
 function render() {
   paintNav();
@@ -131,7 +134,8 @@ function render() {
   $("#ttl").innerHTML = (tab ? "" : '<button class="backbtn" id="backBtn">‹</button>') + esc(TITLES[VIEW] || VIEW);
   $("#sub").textContent = (STATE.company && STATE.company.name ? STATE.company.name : "AC AiR") + " — " + ((STATE.company && STATE.company.branch) || "الفرع الرئيسي");
   $("#who").textContent = (ME.name || "؟").slice(0, 1);
-  $("#main").innerHTML = (!isAdmin() && NO_ENTRY[VIEW]) ? `<div class="card"><h3>الشاشة دي للمدير</h3><p class="sub">صلاحيتك إدخال بيانات — الأرقام المالية مش بتظهر لغير المدير.</p></div>` : (fn ? fn() : "");
+  const allowed = isAdmin() || ENTRY_ALLOWED[VIEW];
+  $("#main").innerHTML = !allowed ? `<div class="card"><h3>الشاشة دي للمدير</h3><p class="sub">صلاحيتك إدخال بيانات — الشاشة دي مش من صلاحيتك.</p></div>` : (fn ? fn() : "");
   const bb = $("#backBtn"); if (bb) bb.onclick = () => { VIEW = "more"; render(); };
   bind();
 }
@@ -502,7 +506,7 @@ function vMore() {
   const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1, quotations: 1, returns: 1, workorders: 1, jobs: 1, services: 1, devices: 1, sales: 1, techs: 1, dashboard: 1, analytics: 1, reports: 1, settings: 1, api: 1, fbpost: 1 };
   const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
   return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
-    HUB.map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
+    HUB.map(sec => ({ g: sec.g, items: sec.items.filter(it => isAdmin() || ENTRY_ALLOWED[it.v]) })).filter(sec => sec.items.length).map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
 }
 
 /* ---------- الحركات ---------- */
@@ -548,7 +552,7 @@ function openParty(name) {
   const line = pos.recv > 0 ? "عليه " + fmt(pos.recv) : pos.pay > 0 ? "ليه " + fmt(pos.pay) : "مسدد";
   sheet(`<h2>${esc(name)}</h2><p class="sub">${list.length} فاتورة · ${showMoney() ? line : ""}</p>
     ${list.map(i => `<div class="row"><div><div class="t">${esc(i.no)} ${i.type === "purchase" ? '<span class="chip grey">مشتريات</span>' : ""}</div><div class="s">${esc(String(i.date || "").slice(0, 10))}</div></div><div class="amt">${showMoney() ? fmt(invTotal(i)) : ""}</div></div>`).join("") || '<div class="empty">مفيش فواتير</div>'}
-    <button class="btn" onclick="printStatement('${esc(name).replace(/'/g, "\\'")}')" style="margin-top:12px">كشف حساب / PDF</button>
+    ${showMoney() ? `<button class="btn" onclick="printStatement('${esc(name).replace(/'/g, "\\'")}')" style="margin-top:12px">كشف حساب / PDF</button>` : ""}
     <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إغلاق</button>`);
 }
 const ACT = {
@@ -1439,6 +1443,7 @@ function printInvoice(id) {
      <div class="p-foot">${esc(i.printNotes || i.notes || "")}</div>`);
 }
 function printStatement(name) {
+  if (!isAdmin()) { toast("كشف الحساب للمدير بس"); return; }
   const invs = (STATE.invoices || []).filter(i => String(i.party || "").trim() === String(name).trim());
   const sales = invs.filter(i => i.type === "sale"), purch = invs.filter(i => i.type === "purchase");
   const line = (i) => `<tr><td>${esc(i.no)}</td><td>${esc(String(i.date || "").slice(0, 10))}</td>
@@ -1459,6 +1464,7 @@ function printStatement(name) {
      <div class="p-foot">كشف حساب صادر من نظام AC AiR</div>`);
 }
 function printReports() {
+  if (!isAdmin()) { toast("التقارير للمدير بس"); return; }
   const inc = incomeStatement();
   const t = accountTotals();
   const td = Object.keys(t).reduce((a, c) => a + t[c].debit, 0), tc = Object.keys(t).reduce((a, c) => a + t[c].credit, 0);
