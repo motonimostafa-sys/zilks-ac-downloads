@@ -105,7 +105,8 @@ function vEntry() {
   const inv = (STATE.invoices || []).filter(i => i.type === "sale");
   const open = inv.reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
   const todayInv = inv.filter(i => String(i.date || "").slice(0, 10) === today());
-  const kpis = showMoney() ? `<div class="kpis">${moneyTile("فواتير النهاردة", todayInv.length ? todayInv.reduce((s, i) => s + invTotal(i), 0) : 0)}${moneyTile("مستحق على العملاء", open)}</div>` : "";
+  const duePay = (STATE.invoices || []).filter(i => i.type === "purchase").reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
+  const kpis = showMoney() ? `<div class="kpis">${moneyTile("مبيعات النهاردة", todayInv.length ? todayInv.reduce((s, i) => s + invTotal(i), 0) : 0)}${moneyTile("مستحق على العملاء", open)}${moneyTile("مستحق عليك للموردين", duePay)}${moneyTile("فواتير الشهر", inv.filter(i => String(i.date || "").slice(0, 7) === today().slice(0, 7)).length)}</div>` : "";
   return kpis + `
     <div class="card"><h3>إيه اللي عايز تسجله؟</h3><p class="sub">أي حاجة تتسجل هنا بتظهر على البرنامج في المكتب</p></div>
     <div class="btn2">
@@ -136,13 +137,39 @@ function vComplaints() {
   return head + `<div class="card"><h3>القايمة (${list.length})</h3>
     ${list.map(c => `<div class="row" data-cmp="${esc(c.id)}"><div><div class="t">${esc(c.no || "—")} — ${esc(c.customer || "بدون عميل")}</div><div class="s">${esc(c.type === "suggest" ? "مقترح" : "شكوى")} · ${esc(String(c.date || "").slice(0, 10))}</div></div><span class="chip ${c.done ? "" : "mid"}">${c.done ? "تم" : "مفتوح"}</span></div>`).join("") || '<div class="empty">مفيش شكاوي</div>'}</div>`;
 }
-function partyBalance(name) {
-  return (STATE.invoices || []).filter(i => i.type === "sale" && i.party === name).reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
+/* الفاتورة ممكن تكون مسجلة باسم العميل أو بتليفونه — الرصيد بيتحسب بالاتنين */
+function partyKeys(p) {
+  const out = [];
+  if (typeof p === "string") { if (p.trim()) out.push(p.trim()); return out; }
+  [p && p.name, p && p.phone].forEach(v => { const t = String(v || "").trim(); if (t && out.indexOf(t) < 0) out.push(t); });
+  return out;
+}
+function partyInvoices(p, type) {
+  const keys = partyKeys(p);
+  return (STATE.invoices || []).filter(i => (!type || i.type === type) && keys.indexOf(String(i.party || "").trim()) >= 0);
+}
+/* رصيد الطرف: اللي عليه (مبيعات) واللي له (مشتريات) — الفاتورة مسجلة باسمه أو بتليفونه */
+function partyPos(p) {
+  const recv = partyInvoices(p, "sale").reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
+  const pay = partyInvoices(p, "purchase").reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
+  return { recv: recv, pay: pay };
+}
+function partyBalance(p) { return partyPos(p).recv; }
+function partyPhone(p) {
+  if (p && p.phone) return p.phone;
+  const inv = partyInvoices(p).slice().reverse()[0];
+  const v = inv ? String(inv.party || "").trim() : "";
+  return /^[0-9+\s-]{8,}$/.test(v) ? v : "";
 }
 function vParties() {
-  const ps = (STATE.parties || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return `<div class="card"><h3>العملاء والموردين (${ps.length})</h3><p class="sub">الرصيد = اللي لسه متحصّلش</p>
-    ${ps.map(p => `<div class="row" data-pty="${esc(p.name)}"><div><div class="t">${esc(p.name)}</div><div class="s">${esc(p.phone || "بدون تليفون")}</div></div><div class="amt">${showMoney() ? fmt(partyBalance(p.name)) : ""}</div></div>`).join("") || '<div class="empty">مفيش عملاء</div>'}</div>`;
+  const ps = (STATE.parties || []).slice().sort((a, b) => { const x = partyPos(a), y = partyPos(b); return (y.recv + y.pay) - (x.recv + x.pay) || String(a.name).localeCompare(String(b.name)); });
+  const totRecv = ps.reduce((s, p) => s + partyPos(p).recv, 0);
+  const totPay = ps.reduce((s, p) => s + partyPos(p).pay, 0);
+  return `<div class="kpis">${moneyTile("مستحق لك عند العملاء", totRecv)}${moneyTile("مستحق عليك للموردين", totPay)}</div>
+    <div class="card"><h3>العملاء والموردين (${ps.length})</h3><p class="sub">الأعلى رصيدًا الأول — الأحمر اللي عليه، والبرتقالي اللي ليه</p>
+    ${ps.map(p => { const pos = partyPos(p); const ph = partyPhone(p); const has = pos.recv > 0 || pos.pay > 0;
+      const amt = !showMoney() ? "" : pos.recv > 0 ? `<span style="color:#B42318">${fmt(pos.recv)}</span>` : pos.pay > 0 ? `<span style="color:#B54708">${fmt(pos.pay)}</span>` : `<span style="color:#667085">0</span>`;
+      return `<div class="row" data-pty="${esc(p.name)}"><div><div class="t">${esc(p.name)}</div><div class="s">${esc(ph || (pos.pay > 0 ? "مورد" : has ? "" : "بدون حركة"))}</div></div><div class="amt">${amt}</div></div>`; }).join("") || '<div class="empty">مفيش عملاء</div>'}</div>`;
 }
 function vMore() {
   return `<div class="card"><h3>قريب</h3><p class="sub">باقي الشاشات بتتضاف على نفس الرابط — المخزون، العهد، المرتبات، الحسابات</p></div>
@@ -175,9 +202,11 @@ function openComplaint(id) {
     <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
 }
 function openParty(name) {
-  const list = (STATE.invoices || []).filter(i => i.type === "sale" && i.party === name);
-  sheet(`<h2>${esc(name)}</h2><p class="sub">${list.length} فاتورة · مستحق ${showMoney() ? fmt(partyBalance(name)) + " ج.م" : "—"}</p>
-    ${list.map(i => `<div class="row"><div><div class="t">${esc(i.no)}</div><div class="s">${esc(String(i.date || "").slice(0, 10))}</div></div><div class="amt">${showMoney() ? fmt(invTotal(i)) : ""}</div></div>`).join("") || '<div class="empty">مفيش فواتير</div>'}
+  const list = partyInvoices(name);
+  const pos = partyPos(name);
+  const line = pos.recv > 0 ? "عليه " + fmt(pos.recv) : pos.pay > 0 ? "ليه " + fmt(pos.pay) : "مسدد";
+  sheet(`<h2>${esc(name)}</h2><p class="sub">${list.length} فاتورة · ${showMoney() ? line : ""}</p>
+    ${list.map(i => `<div class="row"><div><div class="t">${esc(i.no)} ${i.type === "purchase" ? '<span class="chip grey">مشتريات</span>' : ""}</div><div class="s">${esc(String(i.date || "").slice(0, 10))}</div></div><div class="amt">${showMoney() ? fmt(invTotal(i)) : ""}</div></div>`).join("") || '<div class="empty">مفيش فواتير</div>'}
     <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
 }
 const ACT = {
