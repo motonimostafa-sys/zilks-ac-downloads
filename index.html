@@ -274,7 +274,17 @@ function deviceId() {
   if (!d) { d = "att-" + Math.random().toString(36).slice(2, 8); localStorage.setItem(LS.device, d); }
   return d;
 }
-function myCode() { return (localStorage.getItem(LS.code) || "").trim().toUpperCase(); }
+function cookieCode() {
+  try {
+    var m = document.cookie.match(/(?:^|;\s*)attcode=([^;]+)/);
+    return m ? decodeURIComponent(m[1]).trim().toUpperCase() : "";
+  } catch (e) { return ""; }
+}
+function setCode(code) {
+  localStorage.setItem(LS.code, code);
+  try { document.cookie = "attcode=" + encodeURIComponent(code) + ";path=/;max-age=31536000;samesite=lax"; } catch (e) {}
+}
+function myCode() { return (localStorage.getItem(LS.code) || "").trim().toUpperCase() || cookieCode(); }
 
 /* ===== Supabase ===== */
 async function sb(path, opts) {
@@ -440,7 +450,7 @@ function go(name) {
   });
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.go === name));
   const nb = $("#navBar");
-  if (nb) nb.style.display = myCode() ? "flex" : "none";
+  if (nb) nb.style.display = "flex";
   if (name === "home") renderHome();
   if (name === "mine") renderMine();
   if (name === "orders") renderOrders();
@@ -681,7 +691,7 @@ async function scanLoop() {
 $("#setupSave").onclick = () => {
   const code = $("#setupCode").value.trim().toUpperCase();
   if (!/^[A-Z0-9\-]{2,12}$/.test(code)) return toast("اكتب كود صحيح زي T-01", true);
-  localStorage.setItem(LS.code, code);
+  setCode(code);
   toast("اتحفظ الكود " + code);
   myStaffId().then(() => { go("home"); });
 };
@@ -700,7 +710,10 @@ $("#setReload").onclick = async () => { await loadPlace(); await myStaffId(); re
 $("#setForget").onclick = () => { localStorage.removeItem(LS.code); localStorage.removeItem(LS.name); go("setup"); };
 $("#setQrMode").onclick = () => go("qr");
 $("#qrBack").onclick = () => { clearInterval(qrTimer); go("settings"); };
-document.querySelectorAll(".nav button").forEach(b => b.onclick = () => go(b.dataset.go));
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => {
+  if (!myCode() && b.dataset.go !== "settings") { go("setup"); return toast("اكتب كود الموظف الأول", true); }
+  go(b.dataset.go);
+});
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest("[data-arrive]");
   if (a) return woEvent(a.dataset.arrive, "arrive");
@@ -709,7 +722,7 @@ document.addEventListener("click", e => {
 });
 
 /* ===== التحديث التلقائي ===== */
-const BUILD = "2027-01-01-a";
+const BUILD = "2027-01-01-b";
 (async function selfUpdate() {
   try {
     if (sessionStorage.getItem("upd_chk") === "1") return;
@@ -733,7 +746,7 @@ const BUILD = "2027-01-01-a";
     try { await navigator.serviceWorker.register("sw.js"); } catch (e) {}
   }
   const code = myCode();
-  $("#navBar").style.display = code ? "flex" : "none";
+  $("#navBar").style.display = "flex";
   if (!code) { go("setup"); return; }
   await loadPlace();
   await myStaffId();
