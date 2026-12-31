@@ -76,7 +76,11 @@ async function login(username, pass) {
 }
 
 /* ---------- أدوات ---------- */
-const isAdmin = () => ME && ME.role === "admin";
+/* نفس نظام صلاحيات الديسكتوب: مدير / داتا إنتري (والأدوار القديمة بتتحول لداتا إنتري) */
+const LEGACY_ROLES = { accountant: "entry", cashier: "entry", hr: "entry", sales: "entry", tech: "entry", user: "entry" };
+const normRole = r => { if (r === "admin") return "admin"; if (r === "entry") return "entry"; return LEGACY_ROLES[r] || "entry"; };
+const myRole = () => normRole(ME ? ME.role : "entry");
+const isAdmin = () => myRole() === "admin";
 const showMoney = () => isAdmin();
 const invTotal = i => (i.items || []).reduce((s, it) => s + num(it.qty) * num(it.price), 0);
 const invPaid = i => (i.payments || []).reduce((s, p) => s + num(p.amount), 0);
@@ -117,25 +121,26 @@ const NAV = [
   { id: "fbpost", t: "نشر عرض", d: "M13.5 9H16V6h-2.5C11.6 6 10 7.6 10 9.5V11H8v3h2v6h3v-6h2.2l.4-3H13v-1.2c0-.5.2-.8.5-.8Z" },
   { id: "settings", t: "الإعدادات", d: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.4 4c0-.4 0-.9-.1-1.3l2-1.5-2-3.4-2.3 1a8.5 8.5 0 0 0-2.2-1.3L15.4 3h-3.9l-.4 2.5a8.5 8.5 0 0 0-2.2 1.3l-2.3-1-2 3.4 2 1.5a8.6 8.6 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-1a8.5 8.5 0 0 0 2.2 1.3l.4 2.5h3.9l.4-2.5a8.5 8.5 0 0 0 2.2-1.3l2.3 1 2-3.4-2-1.5c.06-.4.1-.9.1-1.3Z" }
 ];
+/* كل الشاشات للمدير. الداتا إنتري: كل الشاشات ما عدا الإعدادات ونشر عرض و API — ومن غير أي أرقام. */
+const ALL_VIEWS = NAV.map(n => n.id);
+const ROLE_VIEWS = { admin: ALL_VIEWS, entry: ALL_VIEWS.filter(v => v !== "settings" && v !== "fbpost" && v !== "api") };
+const canView = v => (ROLE_VIEWS[myRole()] || ROLE_VIEWS.entry).indexOf(v) >= 0;
 function paintNav() {
   const onTab = NAV.some(n => n.id === VIEW) ? VIEW : "";
-  const list = isAdmin() ? NAV : NAV.filter(n => ENTRY_ALLOWED[n.id]);
+  const list = NAV.filter(n => canView(n.id));
   $("#nav").innerHTML = list.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.d ? `<svg viewBox="0 0 24 24"><path d="${n.d}"/></svg>` : n.g}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
 const NO_ENTRY = { cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, payroll: 1, reports: 1, analytics: 1, dashboard: 1, purchases: 1 };
-/* صلاحية «إدخال بيانات»: الشاشات دي بس. أي حاجة تانية للمدير. */
-const ENTRY_ALLOWED = { entry: 1, invoices: 1, complaints: 1, parties: 1 };
 const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين", dashboard: "لوحة التحليلات", analytics: "التحليلات", reports: "التقارير", settings: "الإعدادات", api: "API", fbpost: "نشر عرض" };
 function render() {
   paintNav();
   const tab = NAV.find(n => n.id === VIEW);
   const fn = VIEWS[VIEW] || vMore;
   $("#ttl").innerHTML = (tab ? "" : '<button class="backbtn" id="backBtn">‹</button>') + esc(TITLES[VIEW] || VIEW);
-  $("#sub").textContent = (STATE.company && STATE.company.name ? STATE.company.name : "AC AiR") + " — " + ((STATE.company && STATE.company.branch) || "الفرع الرئيسي");
+  $("#sub").textContent = (STATE.company && STATE.company.name ? STATE.company.name : "AC AiR") + " — " + (myRole() === "admin" ? "صلاحية كاملة" : "داتا إنتري — تسجيل بس");
   $("#who").textContent = (ME.name || "؟").slice(0, 1);
-  const allowed = isAdmin() || ENTRY_ALLOWED[VIEW];
-  $("#main").innerHTML = !allowed ? `<div class="card"><h3>الشاشة دي للمدير</h3><p class="sub">صلاحيتك إدخال بيانات — الشاشة دي مش من صلاحيتك.</p></div>` : (fn ? fn() : "");
+  $("#main").innerHTML = !canView(VIEW) ? `<div class="card"><h3>الشاشة دي مش من صلاحيتك</h3><p class="sub">الصلاحية بتاعتك (داتا إنتري) مش بتسمح تفتح الشاشة دي — كلّم المدير.</p></div>` : (fn ? fn() : "");
   const bb = $("#backBtn"); if (bb) bb.onclick = () => { VIEW = "more"; render(); };
   bind();
 }
@@ -506,7 +511,7 @@ function vMore() {
   const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1, quotations: 1, returns: 1, workorders: 1, jobs: 1, services: 1, devices: 1, sales: 1, techs: 1, dashboard: 1, analytics: 1, reports: 1, settings: 1, api: 1, fbpost: 1 };
   const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
   return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
-    HUB.map(sec => ({ g: sec.g, items: sec.items.filter(it => isAdmin() || ENTRY_ALLOWED[it.v]) })).filter(sec => sec.items.length).map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
+    HUB.map(sec => ({ g: sec.g, items: sec.items.filter(it => canView(it.v)) })).filter(sec => sec.items.length).map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
 }
 
 /* ---------- الحركات ---------- */
@@ -1293,6 +1298,7 @@ function vAnalytics() {
     <div class="card"><h3>أعلى 8 أصناف</h3>${topItems(8)}</div>`;
 }
 function vReports() {
+  if (!showMoney()) return `<div class="card"><h3>التقارير للمدير</h3><p class="sub">الصلاحية بتاعتك (داتا إنتري) بتسجّل بس — الأرقام والتقارير بتظهر للمدير.</p></div>`;
   const inc = incomeStatement();
   const t = accountTotals();
   const td = Object.keys(t).reduce((a, c) => a + t[c].debit, 0), tc = Object.keys(t).reduce((a, c) => a + t[c].credit, 0);
