@@ -121,7 +121,7 @@ function vEntry() {
   const open = inv.reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
   const todayInv = inv.filter(i => String(i.date || "").slice(0, 10) === today());
   const duePay = (STATE.invoices || []).filter(i => i.type === "purchase").reduce((s, i) => s + Math.max(0, invTotal(i) - invPaid(i)), 0);
-  const kpis = showMoney() ? `<div class="kpis">${moneyTile("مبيعات النهاردة", todayInv.length ? todayInv.reduce((s, i) => s + invTotal(i), 0) : 0)}${moneyTile("مستحق على العملاء", open)}${moneyTile("مستحق عليك للموردين", duePay)}${moneyTile("فواتير الشهر", inv.filter(i => String(i.date || "").slice(0, 7) === today().slice(0, 7)).length)}</div>` : "";
+  const kpis = showMoney() ? `<div class="kpis">${moneyTile("مبيعات النهاردة", todayInv.length ? todayInv.reduce((s, i) => s + invTotal(i), 0) : 0)}${moneyTile("مستحق على العملاء", open)}${moneyTile("مستحق عليك للموردين", duePay)}${countTile("فواتير الشهر", inv.filter(i => String(i.date || "").slice(0, 7) === today().slice(0, 7)).length)}</div>` : "";
   return kpis + `
     <div class="card"><h3>إيه اللي عايز تسجله؟</h3><p class="sub">أي حاجة تتسجل هنا بتظهر على البرنامج في المكتب</p></div>
     <div class="btn2">
@@ -137,7 +137,7 @@ function vEntry() {
 function vInvoices() {
   const list = (STATE.invoices || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const sales = list.filter(i => i.type === "sale");
-  return `<div class="kpis">${moneyTile("عدد الفواتير", sales.length)}${moneyTile("إجمالي المبيعات", sales.reduce((s, i) => s + invTotal(i), 0))}</div>
+  return `<div class="kpis">${countTile("عدد الفواتير", sales.length)}${moneyTile("إجمالي المبيعات", sales.reduce((s, i) => s + invTotal(i), 0))}</div>
     <div class="card"><h3>فواتير المبيعات</h3><p class="sub">اضغط على أي فاتورة تشوف تفاصيلها</p>
     ${sales.slice(0, 40).map(i => {
       const rem = invTotal(i) - invPaid(i);
