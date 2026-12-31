@@ -98,7 +98,7 @@ function paintNav() {
   $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
-const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد" };
+const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات" };
 function render() {
   paintNav();
   const tab = NAV.find(n => n.id === VIEW);
@@ -292,7 +292,11 @@ function postings() {
       out.push({ date: c.date, ref: "عهدة", desc: "استرجاع عهدة" + (who ? " — " + who : ""), account: "1402", debit: 0, credit: amt, by: by });
     }
   });
+  /* المصروفات بترحّل لقيد يومية (expenseId) — بنستبعدها هنا عشان مايتحسبوش مرتين */
+  const postedExp = {};
+  (STATE.journal || []).forEach(j => { if (j.expenseId) postedExp[j.expenseId] = 1; });
   (STATE.expenses || []).forEach(e => {
+    if (e.id && postedExp[e.id]) return;
     const amt = num(e.amount); if (!amt) return;
     const acc = e.custodyId ? "1402" : payAccOf(e.payFrom || "1101"), by = docOwner(e);
     out.push({ date: e.date, ref: e.no || e.id, desc: "مصروف — " + (e.desc || e.cat || ""), account: e.acc || "6107", debit: amt, credit: 0, by: by });
@@ -470,7 +474,7 @@ const HUB = [
   { g: "الإعدادات", items: [{ v: "settings", t: "الإعدادات" }] }
 ];
 function vMore() {
-  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1 };
+  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1 };
   const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
   return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
     HUB.map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
@@ -486,6 +490,9 @@ function bind() {
   document.querySelectorAll("[data-goto]").forEach(r => r.onclick = () => { VIEW = r.dataset.goto; render(); });
   document.querySelectorAll("[data-item]").forEach(r => r.onclick = () => openItem(r.dataset.item));
   document.querySelectorAll("[data-cust]").forEach(r => r.onclick = () => openCustody(r.dataset.cust));
+  document.querySelectorAll("[data-mon]").forEach(b => b.onclick = () => { shiftMonth(+b.dataset.mon); render(); });
+  document.querySelectorAll("[data-staff]").forEach(r => r.onclick = () => openStaff(r.dataset.staff));
+  document.querySelectorAll("[data-pay]").forEach(r => r.onclick = () => openPay(r.dataset.pay));
 }
 function openInvoice(id) {
   const i = (STATE.invoices || []).find(x => String(x.id) === String(id)); if (!i) return;
@@ -592,6 +599,27 @@ const ACT = {
       catch (e) { err.textContent = e.message; err.classList.add("on"); }
     };
   },
+  newAttendance() {
+    const st = staffList();
+    sheet(`<h2>تسجيل حضور</h2><p class="sub">بيظهر في البرنامج على طول</p>
+      <div class="field"><label>الموظف</label><select id="aStaff">${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("") || '<option value="">مفيش موظفين</option>'}</select></div>
+      <div class="field"><label>التاريخ</label><input id="aDate" type="date" value="${today()}"></div>
+      <div class="two"><div class="field"><label>حضور</label><input id="aIn" type="time" value="09:00"></div>
+      <div class="field"><label>انصراف</label><input id="aOut" type="time" value="17:00"></div></div>
+      <div class="err" id="aErr"></div>
+      <button class="btn" id="aSave">حفظ</button>
+      <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إلغاء</button>`);
+    $("#aSave").onclick = async () => {
+      const sid = $("#aStaff").value, err = $("#aErr");
+      if (!sid) { err.textContent = "مفيش موظفين مسجلين"; err.classList.add("on"); return; }
+      const doc = { id: "att" + Date.now().toString(36), staffId: sid, date: $("#aDate").value || today(), in: $("#aIn").value, out: $("#aOut").value, by: ME.name, createdBy: ME.name, createdById: ME.id };
+      try {
+        await upsert([{ coll: "attendance", id: doc.id, doc: doc }]);
+        (STATE.attendance = STATE.attendance || []).push(doc);
+        closeSheet(); toast("اتسجل الحضور"); render();
+      } catch (e) { err.textContent = e.message; err.classList.add("on"); }
+    };
+  },
   newPayment() {
     const sales = (STATE.invoices || []).filter(i => i.type === "sale" && invTotal(i) - invPaid(i) > 0);
     sheet(`<h2>تحصيل من عميل</h2><p class="sub">بيتسجل على الفاتورة وبيظهر في الخزينة</p>
@@ -613,8 +641,113 @@ const ACT = {
   }
 };
 
+/* ================= المجموعة 2: الموارد البشرية ================= */
+let MONTH = monthKey(today());
+function monthLabel(k) { const p = String(k || "").split("-"); const i = +p[1] - 1; return (AR_M[i] || "") + " " + p[0]; }
+function monthBar() {
+  return `<div class="mbar"><button data-mon="-1">‹ السابق</button><b>${esc(monthLabel(MONTH))}</b><button data-mon="1">التالي ›</button></div>`;
+}
+function shiftMonth(d) {
+  const p = MONTH.split("-").map(Number);
+  const dt = new Date(p[0], p[1] - 1 + d, 1);
+  MONTH = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0");
+}
+const staffList = () => (STATE.staff || []).filter(s => s.active !== false);
+function hoursOf(a) {
+  const t = v => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || "")); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const i = t(a.in), o = t(a.out);
+  if (i == null || o == null || o < i) return 0;
+  return Math.round(((o - i) / 60) * 10) / 10;
+}
+function vStaff() {
+  const list = (STATE.staff || []).slice().sort((a, b) => (b.active !== false) - (a.active !== false) || String(a.name).localeCompare(String(b.name)));
+  const act = list.filter(s => s.active !== false);
+  return `<div class="kpis">${countTile("موظفين شغالين", act.length)}${moneyTile("إجمالي المرتبات الأساسية", act.reduce((a, s) => a + num(s.salary), 0))}</div>
+    <div class="card"><h3>الموظفين (${list.length})</h3><p class="sub">اضغط على أي موظف تشوف حضوره وسلفه ومرتبه</p>
+    ${list.map(s => `<div class="row" data-staff="${esc(s.id)}"><div><div class="t">${esc(s.name)}${s.active === false ? ' <span class="chip grey">موقوف</span>' : ""}</div>
+      <div class="s">${esc(s.code || "")} · ${esc(s.kind === "tech" ? "فني" : s.kind === "sales" ? "سيلز" : s.kind === "office" ? "إداري" : (s.kind || "موظف"))}${s.phone ? " · " + esc(s.phone) : ""}</div></div>
+      <div class="amt">${showMoney() ? fmt(s.salary) : ""}</div></div>`).join("") || '<div class="empty">مفيش موظفين</div>'}</div>`;
+}
+function vAttendance() {
+  const s = SUBS.attendance || "people";
+  const recs = (STATE.attendance || []).filter(a => monthKey(a.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const head = monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }]) +
+    `<button class="btn" data-act="newAttendance" style="margin-bottom:10px">+ تسجيل حضور</button>`;
+  if (s === "log") {
+    return head + `<div class="card"><h3>سجل الحضور (${recs.length})</h3>
+      ${recs.map(a => { const st = (STATE.staff || []).find(x => String(x.id) === String(a.staffId)); return `<div class="row"><div><div class="t">${esc(st ? st.name : (a.staffName || "—"))}</div><div class="s">${esc(a.date)} · ${esc(a.in || "—")} → ${esc(a.out || "—")} · ${hoursOf(a)} ساعة</div></div><div class="amt">${esc(a.by || a.createdBy || "")}</div></div>`; }).join("") || '<div class="empty">مفيش حضور مسجل الشهر ده</div>'}</div>`;
+  }
+  const rows = staffList().map(st => {
+    const mine = recs.filter(a => String(a.staffId) === String(st.id));
+    return { st: st, days: mine.length, hours: mine.reduce((a, x) => a + hoursOf(x), 0), last: mine[0] };
+  }).sort((a, b) => b.days - a.days);
+  const totDays = rows.reduce((a, r) => a + r.days, 0);
+  return head + `<div class="kpis">${countTile("أيام الحضور", totDays)}${countTile("ساعات العمل", Math.round(rows.reduce((a, r) => a + r.hours, 0)))}</div>
+    <div class="card"><h3>حضور ${esc(monthLabel(MONTH))}</h3><p class="sub">عدد الأيام والساعات لكل موظف</p>
+    ${rows.map(r => `<div class="row" data-staff="${esc(r.st.id)}"><div><div class="t">${esc(r.st.name)}</div><div class="s">${r.days} يوم · ${r.hours} ساعة${r.last ? " · آخر حضور " + esc(String(r.last.date).slice(0, 10)) : ""}</div></div><div class="amt">${r.days}</div></div>`).join("") || '<div class="empty">مفيش موظفين</div>'}</div>`;
+}
+function payrollRows() {
+  return staffList().map(st => {
+    const rec = (STATE.payroll || []).find(p => String(p.staffId) === String(st.id) && p.month === MONTH);
+    const base = rec ? num(rec.base) : num(st.salary);
+    const bonus = rec ? num(rec.bonus) : 0, ded = rec ? num(rec.deduction) : 0;
+    const adv = (STATE.advances || []).filter(x => String(x.staffId) === String(st.id) && monthKey(x.date) === MONTH).reduce((a, x) => a + num(x.amount), 0);
+    const pen = (STATE.penalties || []).filter(x => String(x.staffId) === String(st.id) && monthKey(x.date) === MONTH).reduce((a, x) => a + num(x.amount), 0);
+    return { st: st, rec: rec, base: base, bonus: bonus, ded: ded, adv: adv, pen: pen, net: base + bonus - ded, paid: !!(rec && rec.paid) };
+  }).sort((a, b) => b.net - a.net);
+}
+function vPayroll() {
+  const rows = payrollRows();
+  const due = rows.reduce((a, r) => a + r.net, 0);
+  const paid = rows.filter(r => r.paid).reduce((a, r) => a + r.net, 0);
+  return monthBar() + `<div class="kpis">${moneyTile("مستحق الشهر", due)}${moneyTile("المدفوع", paid)}${moneyTile("المتبقي", due - paid)}${countTile("عدد الموظفين", rows.length)}</div>
+    <div class="card"><h3>مرتبات ${esc(monthLabel(MONTH))}</h3><p class="sub">الأساسي + الإضافي − الخصم · السلف والجزاءات معلومة جانبية</p>
+    ${rows.map(r => `<div class="row" data-pay="${esc(r.st.id)}"><div><div class="t">${esc(r.st.name)}</div>
+      <div class="s">${showMoney() ? fmt(r.base) + (r.bonus ? " + " + fmt(r.bonus) : "") + (r.ded ? " − " + fmt(r.ded) : "") : ""}${r.adv ? " · سلفة " + (showMoney() ? fmt(r.adv) : "") : ""}${r.pen ? " · جزاء " + (showMoney() ? fmt(r.pen) : "") : ""}</div></div>
+      <div class="amt"><span class="chip ${r.paid ? "" : "mid"}">${r.paid ? "مصروف" : "لسه"}</span> ${showMoney() ? fmt(r.net) : ""}</div></div>`).join("") || '<div class="empty">مفيش موظفين</div>'}</div>`;
+}
+function openStaff(id) {
+  const st = (STATE.staff || []).find(s => String(s.id) === String(id)); if (!st) return;
+  const att = (STATE.attendance || []).filter(a => String(a.staffId) === String(id) && monthKey(a.date) === MONTH);
+  const adv = (STATE.advances || []).filter(x => String(x.staffId) === String(id) && monthKey(x.date) === MONTH);
+  const pen = (STATE.penalties || []).filter(x => String(x.staffId) === String(id) && monthKey(x.date) === MONTH);
+  const bon = (STATE.bonuses || []).filter(x => String(x.staffId) === String(id) && monthKey(x.date) === MONTH);
+  const pr = payrollRows().find(r => String(r.st.id) === String(id));
+  sheet(`<h2>${esc(st.name)}</h2><p class="sub">${esc(st.code || "")} · ${esc(st.phone || "بدون تليفون")}${showMoney() ? " · الأساسي " + fmt(st.salary) : ""}</p>
+    <div class="kpis">${countTile("حضور " + monthLabel(MONTH), att.length)}${moneyTile("صافي المرتب", pr ? pr.net : 0)}</div>
+    <div class="row"><div class="t">السلف</div><div class="amt">${showMoney() ? fmt(adv.reduce((a, x) => a + num(x.amount), 0)) : ""}</div></div>
+    <div class="row"><div class="t">الجزاءات</div><div class="amt">${showMoney() ? fmt(pen.reduce((a, x) => a + num(x.amount), 0)) : ""}</div></div>
+    <div class="row"><div class="t">المكافآت</div><div class="amt">${showMoney() ? fmt(bon.reduce((a, x) => a + num(x.amount), 0)) : ""}</div></div>
+    <div class="row"><div class="t">حالة المرتب</div><div class="amt">${pr && pr.paid ? "مصروف" : "لسه"}</div></div>
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+}
+function openPay(id) {
+  const r = payrollRows().find(x => String(x.st.id) === String(id)); if (!r) return;
+  sheet(`<h2>مرتب ${esc(r.st.name)} — ${esc(monthLabel(MONTH))}</h2><p class="sub">الأساسي + الإضافي − الخصم</p>
+    <div class="row"><div class="t">الأساسي</div><div class="amt">${showMoney() ? fmt(r.base) : ""}</div></div>
+    <div class="row"><div class="t">إضافي</div><div class="amt">${showMoney() ? fmt(r.bonus) : ""}</div></div>
+    <div class="row"><div class="t">خصم</div><div class="amt">${showMoney() ? fmt(r.ded) : ""}</div></div>
+    <div class="row"><div class="t">الصافي</div><div class="amt"><b>${showMoney() ? fmt(r.net) : ""}</b></div></div>
+    <div class="row"><div class="t">سلفة الشهر</div><div class="amt">${showMoney() ? fmt(r.adv) : ""}</div></div>
+    <div class="row"><div class="t">الحالة</div><div class="amt">${r.paid ? "مصروف " + esc(r.rec && r.rec.paidDate ? String(r.rec.paidDate).slice(0, 10) : "") : "لسه"}</div></div>
+    <div class="err" id="pErr"></div>
+    <button class="btn" id="payToggle" style="margin-top:10px">${r.paid ? "إلغاء علامة الصرف" : "تسجيل إنه اتصرف"}</button>
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إغلاق</button>`);
+  $("#payToggle").onclick = async () => {
+    const doc = r.rec ? Object.assign({}, r.rec) : { id: "pay" + Date.now().toString(36), staffId: r.st.id, month: MONTH, base: r.base, bonus: 0, deduction: 0, paid: false, paidDate: "" };
+    doc.paid = !doc.paid;
+    doc.paidDate = doc.paid ? today() : "";
+    try {
+      await upsert([{ coll: "payroll", id: doc.id, doc: doc }]);
+      const i = (STATE.payroll || []).findIndex(p => String(p.id) === String(doc.id));
+      if (i >= 0) STATE.payroll[i] = doc; else (STATE.payroll = STATE.payroll || []).push(doc);
+      closeSheet(); toast(doc.paid ? "اتسجل إنه اتصرف" : "اتلغت علامة الصرف"); render();
+    } catch (e) { $("#pErr").textContent = e.message; $("#pErr").classList.add("on"); }
+  };
+}
+
 /* ---------- خريطة الشاشات ---------- */
-const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody };
+const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll };
 
 function openItem(id) {
   const it = itemById(id); if (!it) return;
