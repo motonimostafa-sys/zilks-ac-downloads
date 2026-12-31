@@ -601,6 +601,145 @@ const ACT = {
       catch (e) { err.textContent = e.message; err.classList.add("on"); }
     };
   },
+  newQuote() {
+    const parties = (STATE.parties || []).map(p => `<option value="${esc(p.name)}">`).join("");
+    const revs = REV_ACC.map(c => `<option value="${c}">${esc((ACCOUNTS[c] || {}).name || c)}</option>`).join("");
+    sheet(`<h2>عرض سعر جديد</h2><p class="sub">مايأثرش على الحسابات لحد ما يتحوّل فاتورة</p>
+      <div class="field"><label>العميل</label><input id="qParty" list="qParties" placeholder="اسم الشركة / العميل"><datalist id="qParties">${parties}</datalist></div>
+      <div class="field"><label>اسم المهندس</label><input id="qEng" placeholder="اسم المهندس (بيتكتب كل مرة)"></div>
+      <div class="two"><div class="field"><label>التاريخ</label><input id="qDate" type="date" value="${today()}"></div>
+      <div class="field"><label>صالح حتى</label><input id="qValid" type="date" value="${today()}"></div></div>
+      <div class="field"><label>البنود</label><div id="qRows">${qRowHTML("", 1, "")}</div>
+        <button class="btn ghost" id="qAdd" type="button" style="margin-top:6px">+ إضافة بند</button></div>
+      <div class="field"><label>حساب الإيراد عند التحويل</label><select id="qRev">${revs}</select></div>
+      <div class="field"><label>ملاحظات تظهر على العرض</label><textarea id="qPrintNotes" placeholder="أي ملاحظات تحب تظهر على العرض"></textarea></div>
+      <div class="err" id="qErr"></div>
+      <button class="btn" id="qSave">حفظ عرض السعر</button>
+      <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إلغاء</button>`);
+    bindQRows();
+    $("#qAdd").onclick = () => { $("#qRows").insertAdjacentHTML("beforeend", qRowHTML("", 1, "")); bindQRows(); };
+    $("#qSave").onclick = async () => {
+      const err = $("#qErr"); err.classList.remove("on");
+      const party = $("#qParty").value.trim();
+      const items = [...document.querySelectorAll("#qRows .qrow")].map(r => ({
+        desc: r.querySelector(".q-desc").value.trim(),
+        qty: num(r.querySelector(".q-qty").value) || 0,
+        price: num(r.querySelector(".q-price").value) || 0
+      })).filter(it => it.desc && it.qty > 0);
+      if (!party) { err.textContent = "اكتب اسم العميل"; err.classList.add("on"); return; }
+      if (!items.length) { err.textContent = "ضيف بند واحد على الأقل بوصف وكمية"; err.classList.add("on"); return; }
+      const n = num((STATE.seq || {}).quote);
+      const no = "QT-" + n;
+      const doc = {
+        id: "qt" + Date.now(), no: no, party: party, engineer: $("#qEng").value.trim(),
+        date: $("#qDate").value || today(), valid: $("#qValid").value || $("#qDate").value || today(),
+        state: "open", statusText: "مرسل للعميل", items: items,
+        revenueAccount: $("#qRev").value, notes: "", printNotes: $("#qPrintNotes").value.trim(),
+        createdBy: ME.name, createdById: ME.id
+      };
+      try {
+        await upsert([{ coll: "quotations", id: doc.id, doc: doc }, { coll: "__seq", id: "seq", doc: Object.assign({}, STATE.seq, { quote: n + 1 }) }]);
+        (STATE.quotations = STATE.quotations || []).unshift(doc);
+        STATE.seq.quote = n + 1;
+        closeSheet(); toast("اتسجل عرض السعر " + no); render();
+      } catch (e) { err.textContent = e.message; err.classList.add("on"); }
+    };
+  },
+  newWorkorder() {
+    const techs = (STATE.staff || []).filter(x => x.kind === "tech" && x.active !== false);
+    const invs = (STATE.invoices || []).filter(i => i.type === "sale");
+    const serials = [];
+    (STATE.invoices || []).forEach(i => (i.items || []).forEach(it => { if (it.serial) serials.push({ s: it.serial, d: it.desc, p: i.party }); }));
+    (STATE.devices || []).forEach(d => { if (d.serial) serials.push({ s: d.serial, d: d.desc || d.model || "", p: d.customer || d.party || "" }); });
+    const nx = woNextNo();
+    sheet(`<h2>أمر شغل جديد</h2><p class="sub">رقمه ${nx.no} — عميل + نوع + فني + حالة</p>
+      <div class="field"><label>العميل</label><input id="wClient" list="wParties" placeholder="اسم العميل"><datalist id="wParties">${(STATE.parties || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist></div>
+      <div class="two"><div class="field"><label>النوع</label><select id="wType">${Object.keys(WO_TYPES).map(k => `<option value="${k}">${WO_TYPES[k]}</option>`).join("")}</select></div>
+      <div class="field"><label>الحالة</label><select id="wStatus">${WO_ORDER.map(k => `<option value="${k}">${WO_STATUS[k]}</option>`).join("")}</select></div></div>
+      <div class="field"><label>الفني المسؤول</label><select id="wTech"><option value="">— بدون —</option>${techs.map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.code ? " (" + esc(t.code) + ")" : ""}</option>`).join("")}</select></div>
+      <div class="field"><label>التاريخ</label><input id="wDate" type="date" value="${today()}"></div>
+      <div class="field"><label>فاتورة (اختياري)</label><select id="wInv"><option value="">— بدون —</option>${invs.map(i => `<option value="${esc(i.no)}">${esc(i.no)} — ${esc(i.party || "")}</option>`).join("")}</select></div>
+      <div class="field"><label>جهاز بالسيريال (اختياري)</label><select id="wSerial"><option value="">— بدون —</option>${serials.map(x => `<option value="${esc(x.s)}">${esc(x.s)} — ${esc(x.d)}</option>`).join("")}</select></div>
+      <div class="field"><label>وصف العطل / الملاحظات</label><textarea id="wNotes" placeholder="تفاصيل الشغل، العنوان، ملاحظات الفني"></textarea></div>
+      <div class="err" id="wErr"></div>
+      <button class="btn" id="wSave">حفظ أمر الشغل</button>
+      <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إلغاء</button>`);
+    $("#wSave").onclick = async () => {
+      const err = $("#wErr"); err.classList.remove("on");
+      const client = $("#wClient").value.trim();
+      if (client.length < 2) { err.textContent = "اكتب اسم العميل"; err.classList.add("on"); return; }
+      const nx2 = woNextNo();
+      const doc = {
+        id: "wo" + Date.now().toString(36), no: nx2.no, client: client,
+        type: $("#wType").value, techId: $("#wTech").value, status: $("#wStatus").value,
+        date: $("#wDate").value || today(), notes: $("#wNotes").value.trim(),
+        invoiceNo: $("#wInv").value, serial: $("#wSerial").value
+      };
+      try {
+        await upsert([{ coll: "workOrders", id: doc.id, doc: doc }, { coll: "__seq", id: "seq", doc: Object.assign({}, STATE.seq, { workOrder: nx2.seq }) }]);
+        (STATE.workOrders = STATE.workOrders || []).push(doc);
+        STATE.seq.workOrder = nx2.seq;
+        closeSheet(); toast("اتحفظ أمر الشغل " + doc.no); render();
+      } catch (e) { err.textContent = e.message; err.classList.add("on"); }
+    };
+  },
+  newReturn() {
+    if (!isAdmin()) { toast("المرتجعات صلاحية المدير بس"); return; }
+    const invs = (STATE.invoices || []).filter(i => i.type === "sale");
+    sheet(`<h2>مرتجع مبيعات جديد</h2><p class="sub">اختار الفاتورة الأصلية وحدد الكميات الراجعة</p>
+      <div class="field"><label>فاتورة المبيعات الأصلية</label><select id="rInv"><option value="">— اختار الفاتورة —</option>${invs.map(i => `<option value="${esc(i.no)}">${esc(i.no)} — ${esc(i.party || "")} — ${fmt(invTotal(i))}</option>`).join("")}</select></div>
+      <div class="field"><label>تاريخ المرتجع</label><input id="rDate" type="date" value="${today()}"></div>
+      <div class="field"><label>سبب المرتجع (اختياري)</label><input id="rNote" placeholder="سبب المرتجع أو أي تفاصيل"></div>
+      <div id="rLines"><div class="empty">اختار فاتورة الأول عشان تظهر أصنافها</div></div>
+      <div class="row" style="margin-top:8px"><div class="t"><b>قيمة المرتجع</b></div><div class="amt"><b id="rTotal">0</b></div></div>
+      <div class="err" id="rErr"></div>
+      <button class="btn" id="rSave">حفظ المرتجع</button>
+      <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إلغاء</button>`);
+    const draw = () => {
+      const inv = invs.find(i => i.no === $("#rInv").value);
+      if (!inv) { $("#rLines").innerHTML = '<div class="empty">اختار فاتورة الأول عشان تظهر أصنافها</div>'; $("#rTotal").textContent = "0"; return; }
+      $("#rLines").innerHTML = (inv.items || []).map((it, idx) => {
+        const done = returnedQty(inv.no, idx), max = Math.max(0, num(it.qty) - done);
+        return `<div class="row"><div><div class="t">${esc(it.desc)}</div><div class="s">بالفاتورة ${fmt(it.qty)} · اترجع ${fmt(done)} · متاح ${fmt(max)} · سعر ${fmt(it.price)}</div></div>
+          <div class="amt"><input class="rq" data-idx="${idx}" type="number" inputmode="numeric" min="0" max="${max}" value="0" style="width:72px;min-height:44px;text-align:center;border:1px solid #E6E8EC;border-radius:9px;font-family:inherit"></div></div>`;
+      }).join("") || '<div class="empty">الفاتورة دي مفيهاش بنود</div>';
+      document.querySelectorAll("#rLines .rq").forEach(el => el.oninput = () => {
+        let tot = 0;
+        document.querySelectorAll("#rLines .rq").forEach(x => { const i2 = inv.items[Number(x.dataset.idx)] || {}; tot += (num(x.value) || 0) * num(i2.price); });
+        $("#rTotal").textContent = fmt(tot);
+      });
+      $("#rTotal").textContent = "0";
+    };
+    $("#rInv").onchange = draw;
+    $("#rSave").onclick = async () => {
+      const err = $("#rErr"); err.classList.remove("on");
+      const inv = invs.find(i => i.no === $("#rInv").value);
+      if (!inv) { err.textContent = "اختار فاتورة المبيعات الأصلية"; err.classList.add("on"); return; }
+      const items = []; let bad = "";
+      document.querySelectorAll("#rLines .rq").forEach(el => {
+        const idx = Number(el.dataset.idx), it = inv.items[idx] || {}, qty = num(el.value);
+        if (qty <= 0) return;
+        const max = Math.max(0, num(it.qty) - returnedQty(inv.no, idx));
+        if (qty > max) { bad = "كمية «" + (it.desc || "") + "» أكبر من المتاح (" + fmt(max) + ")"; return; }
+        items.push({ idx: idx, desc: it.desc, qty: qty, price: num(it.price), itemId: it.itemId || null });
+      });
+      if (bad) { err.textContent = bad; err.classList.add("on"); return; }
+      if (!items.length) { err.textContent = "حدد كمية راجعة لصنف واحد على الأقل"; err.classList.add("on"); return; }
+      const n = (num((STATE.seq || {}).returns) || 0) + 1;
+      const total = items.reduce((a, it) => a + it.qty * it.price, 0);
+      const doc = {
+        id: "ret" + Date.now().toString(36), no: "RT-" + n, invNo: inv.no, party: inv.party,
+        date: $("#rDate").value || today(), note: $("#rNote").value.trim(), items: items,
+        total: total, revenueAccount: inv.revenueAccount || "4101", createdBy: ME.name
+      };
+      try {
+        await upsert([{ coll: "returns", id: doc.id, doc: doc }, { coll: "__seq", id: "seq", doc: Object.assign({}, STATE.seq, { returns: n }) }]);
+        (STATE.returns = STATE.returns || []).push(doc);
+        STATE.seq.returns = n;
+        closeSheet(); toast("اتحفظ المرتجع " + doc.no); render();
+      } catch (e) { err.textContent = e.message; err.classList.add("on"); }
+    };
+  },
   newExpense() {
     sheet(`<h2>مصروف جديد</h2><p class="sub">بيتحسب على بنده في الدليل وبيقلّل الخزينة</p>
       <div class="field"><label>البند</label><select id="xCat">${Object.keys(EXP_CATS).map(k => `<option value="${k}">${EXP_CATS[k]}</option>`).join("")}</select></div>
@@ -859,21 +998,24 @@ function vQuotations() {
   const list = (STATE.quotations || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const open = list.filter(q => q.state === "open");
   const tot = list.reduce((a, q) => a + qSub(q), 0);
-  return `<div class="kpis">${moneyTile("إجمالي العروض", tot)}${countTile("مفتوحة", open.length)}</div>
+  return `<button class="btn" data-act="newQuote" style="margin-bottom:10px">+ عرض سعر جديد</button>
+    <div class="kpis">${moneyTile("إجمالي العروض", tot)}${countTile("مفتوحة", open.length)}</div>
     <div class="card"><h3>عروض الأسعار (${list.length})</h3><p class="sub">كل عرض ببنوده وسعره</p>
     ${list.map(q => `<div class="row" data-quote="${esc(q.id)}"><div><div class="t">${esc(q.no)} — ${esc(q.party || "")}</div><div class="s">${esc(String(q.date || "").slice(0, 10))} · ${(q.items || []).length} بند · ${esc(q.engineer || "")}</div></div><div class="amt">${showMoney() ? fmt(qSub(q)) : ""}</div></div>`).join("") || '<div class="empty">مفيش عروض أسعار</div>'}</div>`;
 }
 function vReturns() {
   const list = (STATE.returns || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const tot = list.reduce((a, r) => a + retAmount(r), 0);
-  return `<div class="kpis">${moneyTile("إجمالي المرتجعات", tot)}${countTile("عدد المرتجعات", list.length)}</div>
+  return `<button class="btn" data-act="newReturn" style="margin-bottom:10px">+ مرتجع جديد</button>
+    <div class="kpis">${moneyTile("إجمالي المرتجعات", tot)}${countTile("عدد المرتجعات", list.length)}</div>
     <div class="card"><h3>مرتجعات المبيعات</h3><p class="sub">بترجّع الكمية للمخزون وبتقلّل الإيراد</p>
     ${list.map(r => `<div class="row"><div><div class="t">${esc(r.no || "")} — ${esc(r.party || "")}</div><div class="s">${esc(String(r.date || "").slice(0, 10))} · فاتورة ${esc(r.invNo || "—")} · ${(r.items || []).length} بند</div></div><div class="amt">${showMoney() ? fmt(retAmount(r)) : ""}</div></div>`).join("") || '<div class="empty">مفيش مرتجعات</div>'}</div>`;
 }
 function vWorkorders() {
   const list = (STATE.workOrders || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const by = {}; list.forEach(w => by[w.status] = (by[w.status] || 0) + 1);
-  return `<div class="kpis">${countTile("جديد", by.new || 0)}${countTile("شغال", by.active || 0)}${countTile("خلص", by.done || 0)}</div>
+  return `<button class="btn" data-act="newWorkorder" style="margin-bottom:10px">+ أمر شغل جديد</button>
+    <div class="kpis">${countTile("جديد", by.new || 0)}${countTile("شغال", by.active || 0)}${countTile("خلص", by.done || 0)}</div>
     <div class="card"><h3>أوامر الشغل (${list.length})</h3><p class="sub">كل أمر بفنيّه وحالته</p>
     ${list.map(w => { const tech = (STATE.staff || []).find(s => String(s.id) === String(w.techId)); return `<div class="row" data-wo="${esc(w.id)}"><div><div class="t">${esc(w.no)} — ${esc(w.client || "")}</div><div class="s">${esc(String(w.date || "").slice(0, 10))} · ${esc(tech ? tech.name : (w.tech || "بدون فني"))}${w.invoiceNo ? " · فاتورة " + esc(w.invoiceNo) : ""}</div></div><div class="amt"><span class="chip ${w.status === "done" ? "" : w.status === "cancel" ? "grey" : "mid"}">${WO_STATUS[w.status] || w.status || "—"}</span></div></div>`; }).join("") || '<div class="empty">مفيش أوامر شغل</div>'}</div>`;
 }
@@ -1037,6 +1179,36 @@ function vApi() {
 function vFbpost() {
   return `<div class="card"><h3>نشر عرض على فيسبوك</h3><p class="sub">بيحتاج توكن صفحة فيسبوك</p>
     <div style="font-size:13px;line-height:1.9;margin-top:8px">النشر نفسه بيتم من <b>برنامج المكتب</b> (فيه توكن الصفحة وربطها). من الموبايل تقدر تشوف العروض والأصناف، والنشر بيتعمل من الجهاز.</div></div>`;
+}
+
+/* ---------- عرض سعر جديد (نفس حقول البرنامج وعدّاده) ---------- */
+function qRowHTML(d, q, p) {
+  return `<div class="qrow"><input class="q-desc" placeholder="وصف الصنف" value="${esc(d || "")}">
+    <div class="q3"><input class="q-qty" type="number" inputmode="decimal" value="${q == null ? 1 : q}" placeholder="كمية">
+    <input class="q-price" type="number" inputmode="decimal" value="${p == null ? "" : p}" placeholder="سعر">
+    <button class="q-del" type="button">✕</button></div></div>`;
+}
+function bindQRows() {
+  document.querySelectorAll("#qRows .q-del").forEach(b => b.onclick = () => { if (document.querySelectorAll("#qRows .qrow").length > 1) b.closest(".qrow").remove(); });
+}
+
+/* ---------- أمر شغل جديد (نفس عدّاد البرنامج WO-1000+n) ---------- */
+const WO_TYPES = { install: "تركيب", service: "صيانة", survey: "معاينة" };
+const WO_ORDER = ["new", "active", "done", "cancel"];
+function woNextNo() {
+  const used = (STATE.workOrders || []).map(w => String(w.no || ""));
+  let n = num((STATE.seq || {}).workOrder) || 1;
+  let no;
+  do { no = "WO-" + (1000 + n); n++; } while (used.indexOf(no) >= 0);
+  return { no: no, seq: n };
+}
+
+/* ---------- مرتجع مبيعات (نفس شكل البرنامج وعدّاده RT-n) ---------- */
+function returnedQty(invNo, idx) {
+  return (STATE.returns || []).filter(r => r.invNo === invNo).reduce((a, r) => {
+    const l = (r.items || []).find(x => Number(x.idx) === Number(idx));
+    return a + (l ? num(l.qty) : 0);
+  }, 0);
 }
 
 /* ---------- خريطة الشاشات ---------- */
