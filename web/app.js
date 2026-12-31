@@ -87,15 +87,39 @@ function closeSheet() { $("#sheet").classList.remove("on"); }
 
 /* ---------- الشاشات ---------- */
 const NAV = [
-  { id: "entry", t: "تسجيل", ic: "✎" },
-  { id: "invoices", t: "الفواتير", ic: "▤" },
-  { id: "complaints", t: "الشكاوي", ic: "☏" },
-  { id: "parties", t: "العملاء", ic: "☺" },
-  { id: "more", t: "تاني", ic: "⋯" }
+  { id: "dashboard", t: "لوحة التحليلات", d: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6V11h-6v9Zm0-16v5h6V4h-6Z" },
+  { id: "invoices", t: "الفواتير", d: "M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8.5 12h7v1.6h-7V12Zm0 3.4h7V17h-7v-1.6Z" },
+  { id: "entry", t: "تسجيل", d: "M12 3l2.6 5.6L20 9.3l-4 4 1 5.7-5-2.8-5 2.8 1-5.7-4-4 5.4-.7L12 3Z" },
+  { id: "complaints", t: "الشكاوي", g: "☏" },
+  { id: "parties", t: "العملاء", g: "☺" },
+  { id: "services", t: "الصيانة", d: "M21 6.5 17.5 3 14 6.5l1.8 1.8-6.1 6.1-2.9-2.9L4 14.2 6.9 17l-2.4 2.4 1.4 1.4L8.3 18l2.8 2.9 2.7-2.8-2.9-2.9 6.1-6.1L19.2 11 21 9.3V6.5Z" },
+  { id: "purchases", t: "المشتريات", d: "M3 3h2.2l2.4 11h11.1l2.3-8H6.1L5.4 3H3Zm5.6 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" },
+  { id: "dues", t: "المستحقات", d: "M4 4h16v3H4V4Zm0 6h16v3H4v-3Zm0 6h10v3H4v-3Z" },
+  { id: "returns", t: "المرتجعات", d: "M9 4 4 9l5 5V10h6a4 4 0 0 1 0 8H8v2h7a6 6 0 0 0 0-12H9V4Z" },
+  { id: "quotations", t: "عروض الأسعار", d: "M5 2h11l4 4v16H5V2Zm9 1.6V7h3.4L14 3.6ZM8 11h9v1.6H8V11Zm0 3.4h9V16H8v-1.6Zm0 3.4h6v1.6H8v-1.6Z" },
+  { id: "inventory", t: "المخزون", d: "M4 4h16v4H4V4Zm1 5h14v11h-4v-6H9v6H5V9Z" },
+  { id: "cash", t: "الخزينة", d: "M3 21V9l9-6 9 6v12h-6v-7H9v7H3Z" },
+  { id: "journal", t: "القيود", d: "M4 3h16v18H4V3Zm3 3v3h10V6H7Zm0 5h3v2H7v-2Zm5 0h3v2h-3v-2Zm-5 4h3v2H7v-2Zm5 0h3v2h-3v-2Z" },
+  { id: "ledger", t: "الدليل", g: "≡" },
+  { id: "expenses", t: "المصروفات", d: "M6 2h12v20l-3-2-3 2-3-2-3 2V2Zm3 5h6v1.6H9V7Zm0 4h6v1.6H9V11Z" },
+  { id: "payroll", t: "المرتبات", d: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-9 20c0-4 4-6 9-6s9 2 9 6H3Z" },
+  { id: "staff", t: "الموظفين", g: "☻" },
+  { id: "attendance", t: "الحضور", g: "⏱" },
+  { id: "custody", t: "العهد", d: "M3 6h15a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Zm12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" },
+  { id: "jobs", t: "تحت التنفيذ", d: "M4 5h16v3H4V5Zm0 5h10v3H4v-3Zm0 5h16v3H4v-3Z" },
+  { id: "workorders", t: "أوامر الشغل", d: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm1 4v2h8V7H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z" },
+  { id: "analytics", t: "التحليلات", d: "M4 20h3V10H4v10Zm6.5 0h3V4h-3v16Zm6.5 0h3v-7h-3v7Z" },
+  { id: "sales", t: "السيلز", d: "M9 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM2 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5H2Zm15-9a3 3 0 1 0 0-6v6Zm1 9h4c0-2.7-1.6-4.3-4-5v5Z" },
+  { id: "techs", t: "الفنيين", d: "M21 6.5a5.5 5.5 0 0 1-7.4 5.2L6 19.3 4.7 18l7.6-7.6A5.5 5.5 0 0 1 17.5 3L15 5.5l1.5 3 3-.4L21 6.5Z" },
+  { id: "devices", t: "الأجهزة", d: "M3 5h2v14H3V5Zm3 0h1v14H6V5Zm2.5 0h2v14h-2V5Zm3.5 0h1v14H12V5Zm2.5 0h3v14h-3V5Zm4.5 0h2v14h-2V5Z" },
+  { id: "reports", t: "التقارير", d: "M4 20V4h16v16H4Zm3.2-3.2h2V13h-2v3.8Zm4.1 0h2V8.6h-2v8.2Zm4.1 0h2v-5.6h-2v5.6Z" },
+  { id: "api", t: "API", d: "M8.7 15.3 5.4 12l3.3-3.3-1.4-1.4L2.6 12l4.7 4.7 1.4-1.4Zm6.6 0 3.3-3.3-3.3-3.3 1.4-1.4L21.4 12l-4.7 4.7-1.4-1.4ZM13.6 4l-4 16h2.1l4-16h-2.1Z" },
+  { id: "fbpost", t: "نشر عرض", d: "M13.5 9H16V6h-2.5C11.6 6 10 7.6 10 9.5V11H8v3h2v6h3v-6h2.2l.4-3H13v-1.2c0-.5.2-.8.5-.8Z" },
+  { id: "settings", t: "الإعدادات", d: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.4 4c0-.4 0-.9-.1-1.3l2-1.5-2-3.4-2.3 1a8.5 8.5 0 0 0-2.2-1.3L15.4 3h-3.9l-.4 2.5a8.5 8.5 0 0 0-2.2 1.3l-2.3-1-2 3.4 2 1.5a8.6 8.6 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-1a8.5 8.5 0 0 0 2.2 1.3l.4 2.5h3.9l.4-2.5a8.5 8.5 0 0 0 2.2-1.3l2.3 1 2-3.4-2-1.5c.06-.4.1-.9.1-1.3Z" }
 ];
 function paintNav() {
-  const onTab = NAV.some(n => n.id === VIEW) ? VIEW : "more";
-  $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
+  const onTab = NAV.some(n => n.id === VIEW) ? VIEW : "";
+  $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.d ? `<svg viewBox="0 0 24 24"><path d="${n.d}"/></svg>` : n.g}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
 const NO_ENTRY = { cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, payroll: 1, reports: 1, analytics: 1, dashboard: 1, purchases: 1 };
@@ -507,7 +531,8 @@ function openInvoice(id) {
     ${showMoney() ? `<div class="row"><div class="t">الإجمالي</div><div class="amt">${fmt(invTotal(i))}</div></div>
     <div class="row"><div class="t">المدفوع</div><div class="amt">${fmt(invPaid(i))}</div></div>
     <div class="row"><div class="t">المتبقي</div><div class="amt" style="color:${rem > 0 ? "#B42318" : "#0E7C3A"}">${fmt(rem)}</div></div>` : ""}
-    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+    <button class="btn" onclick="printInvoice('${esc(i.id)}')" style="margin-top:12px">طباعة / حفظ PDF</button>
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إغلاق</button>`);
 }
 function openComplaint(id) {
   const c = (STATE.complaints || []).find(x => String(x.id) === String(id)); if (!c) return;
@@ -523,7 +548,8 @@ function openParty(name) {
   const line = pos.recv > 0 ? "عليه " + fmt(pos.recv) : pos.pay > 0 ? "ليه " + fmt(pos.pay) : "مسدد";
   sheet(`<h2>${esc(name)}</h2><p class="sub">${list.length} فاتورة · ${showMoney() ? line : ""}</p>
     ${list.map(i => `<div class="row"><div><div class="t">${esc(i.no)} ${i.type === "purchase" ? '<span class="chip grey">مشتريات</span>' : ""}</div><div class="s">${esc(String(i.date || "").slice(0, 10))}</div></div><div class="amt">${showMoney() ? fmt(invTotal(i)) : ""}</div></div>`).join("") || '<div class="empty">مفيش فواتير</div>'}
-    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+    <button class="btn" onclick="printStatement('${esc(name).replace(/'/g, "\\'")}')" style="margin-top:12px">كشف حساب / PDF</button>
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إغلاق</button>`);
 }
 const ACT = {
   newInvoice() {
@@ -1267,7 +1293,8 @@ function vReports() {
   const t = accountTotals();
   const td = Object.keys(t).reduce((a, c) => a + t[c].debit, 0), tc = Object.keys(t).reduce((a, c) => a + t[c].credit, 0);
   const L = liquidity(MONTH);
-  return `<div class="card"><h3>قائمة الدخل</h3><p class="sub">إيراد − مرتجعات − تكلفة = ربح إجمالي − مصروفات = صافي</p>
+  return `<button class="btn" onclick="printReports()" style="margin-bottom:10px">طباعة / حفظ PDF</button>
+    <div class="card"><h3>قائمة الدخل</h3><p class="sub">إيراد − مرتجعات − تكلفة = ربح إجمالي − مصروفات = صافي</p>
       <div class="row"><div class="t">إجمالي الإيراد</div><div class="amt">${fmt(inc.grossRev)}</div></div>
       <div class="row"><div class="t">مرتجعات</div><div class="amt" style="color:#B42318">−${fmt(inc.returns)}</div></div>
       <div class="row"><div class="t">صافي الإيراد</div><div class="amt"><b>${fmt(inc.revenue)}</b></div></div>
@@ -1383,6 +1410,87 @@ async function permitDecide(id, ok) {
   } catch (e) { toast("مش قادر أحفظ: " + e.message); }
 }
 
+/* ================= الطباعة / حفظ PDF ================= */
+function coHead(title, sub) {
+  const c = STATE.company || {};
+  return `<div class="p-head"><div><div class="p-co">${esc(c.name || "AC AiR")}</div>
+    <div class="p-sub">${esc(c.branch || "الفرع الرئيسي")}${c.phones ? " · " + esc(c.phones) : ""}</div>
+    <div class="p-sub">${esc(c.address || "")}</div></div>
+    <div style="text-align:left"><div style="font-weight:800;font-size:12pt">${esc(title)}</div><div class="p-sub">${esc(sub || "")}</div>
+    <div class="p-sub">${esc(new Date().toLocaleDateString("ar-EG"))}</div></div></div>`;
+}
+function printDoc(html) {
+  let a = document.getElementById("printArea");
+  if (!a) { a = document.createElement("div"); a.id = "printArea"; a.className = "print-area"; document.body.appendChild(a); }
+  a.innerHTML = html;
+  setTimeout(() => { try { window.print(); } catch (e) { toast("الطباعة مش متاحة على الجهاز ده"); } }, 120);
+}
+function printInvoice(id) {
+  const i = (STATE.invoices || []).find(x => String(x.id) === String(id));
+  if (!i) return;
+  const rows = (i.items || []).map(it => `<tr><td>${esc(it.desc || "")}</td><td>${fmt(it.qty)}</td><td>${fmt(it.price)}</td><td>${fmt(num(it.qty) * num(it.price))}</td></tr>`).join("");
+  const paid = invPaid(i), tot = invTotal(i);
+  printDoc(coHead(i.type === "purchase" ? "فاتورة مشتريات" : "فاتورة مبيعات", `${i.no} · ${String(i.date || "").slice(0, 10)}`) +
+    `<div style="margin-bottom:2mm"><b>العميل:</b> ${esc(i.party || "")}</div>
+     <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+     <div class="p-tot"><span>الإجمالي</span><span>${fmt(tot)} ج.م</span></div>
+     <div class="p-tot"><span>المدفوع</span><span>${fmt(paid)} ج.م</span></div>
+     <div class="p-tot"><span>المتبقي</span><span>${fmt(tot - paid)} ج.م</span></div>
+     <div class="p-foot">${esc(i.printNotes || i.notes || "")}</div>`);
+}
+function printStatement(name) {
+  const invs = (STATE.invoices || []).filter(i => String(i.party || "").trim() === String(name).trim());
+  const sales = invs.filter(i => i.type === "sale"), purch = invs.filter(i => i.type === "purchase");
+  const line = (i) => `<tr><td>${esc(i.no)}</td><td>${esc(String(i.date || "").slice(0, 10))}</td>
+    <td>${i.type === "purchase" ? "مشتريات" : "مبيعات"}</td><td>${fmt(invTotal(i))}</td><td>${fmt(invPaid(i))}</td><td>${fmt(Math.max(0, invTotal(i) - invPaid(i)))}</td></tr>`;
+  const all = sales.concat(purch).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const tS = sales.reduce((a, i) => a + invTotal(i), 0), pS = sales.reduce((a, i) => a + invPaid(i), 0);
+  const tP = purch.reduce((a, i) => a + invTotal(i), 0), pP = purch.reduce((a, i) => a + invPaid(i), 0);
+  printDoc(coHead("كشف حساب", name) +
+    `<div style="margin-bottom:2mm"><b>الاسم:</b> ${esc(name)}</div>
+     <table><thead><tr><th>المستند</th><th>التاريخ</th><th>النوع</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+     <tbody>${all.map(line).join("") || '<tr><td colspan="6">مفيش حركات</td></tr>'}</tbody></table>
+     <div class="p-tot"><span>إجمالي المبيعات</span><span>${fmt(tS)} ج.م</span></div>
+     <div class="p-tot"><span>المحصّل من المبيعات</span><span>${fmt(pS)} ج.م</span></div>
+     <div class="p-tot"><span>إجمالي المشتريات</span><span>${fmt(tP)} ج.م</span></div>
+     <div class="p-tot"><span>المسدَّد للمورد</span><span>${fmt(pP)} ج.م</span></div>
+     <div class="p-tot" style="font-size:13pt"><span>${tS - pS > 0 ? "مستحق عليك (عميل)" : tP - pP > 0 ? "مستحق لك (مورد)" : "الرصيد"}</span>
+       <span>${fmt(Math.abs((tS - pS) - (tP - pP)))} ج.م</span></div>
+     <div class="p-foot">كشف حساب صادر من نظام AC AiR</div>`);
+}
+function printReports() {
+  const inc = incomeStatement();
+  const t = accountTotals();
+  const td = Object.keys(t).reduce((a, c) => a + t[c].debit, 0), tc = Object.keys(t).reduce((a, c) => a + t[c].credit, 0);
+  const L = liquidity(MONTH);
+  const codes = Object.keys(t).filter(c => t[c].debit > 0 || t[c].credit > 0).sort();
+  printDoc(coHead("قائمة الدخل وميزان المراجعة", monthLabel(MONTH)) +
+    `<h2>قائمة الدخل</h2>
+     <table><tbody>
+       <tr><td>إجمالي الإيراد</td><td>${fmt(inc.grossRev)}</td></tr>
+       <tr><td>مرتجعات</td><td>−${fmt(inc.returns)}</td></tr>
+       <tr><td>صافي الإيراد</td><td>${fmt(inc.revenue)}</td></tr>
+       <tr><td>تكلفة المبيعات</td><td>−${fmt(inc.cogs)}</td></tr>
+       <tr><td><b>ربح إجمالي</b></td><td><b>${fmt(inc.gross)}</b></td></tr>
+       <tr><td>مصروفات تشغيل</td><td>−${fmt(inc.expenses)}</td></tr>
+       <tr><td><b>صافي الربح</b></td><td><b>${fmt(inc.net)}</b></td></tr>
+     </tbody></table>
+     <h2>فلوس في اليد — ${esc(monthLabel(MONTH))}</h2>
+     <table><tbody>
+       <tr><td>الرصيد الافتتاحي</td><td>${fmt(L.openTotal)}</td></tr>
+       <tr><td>الداخل</td><td>${fmt(L.inTotal)}</td></tr>
+       <tr><td>الخارج</td><td>${fmt(L.outTotal)}</td></tr>
+       <tr><td><b>الإقفال</b></td><td><b>${fmt(L.openTotal + L.inTotal - L.outTotal)}</b></td></tr>
+       <tr><td>كاش الدرج</td><td>${fmt(L.cash)}</td></tr>
+       <tr><td>المحفظة / البنك</td><td>${fmt(L.bank)}</td></tr>
+     </tbody></table>
+     <h2>ميزان المراجعة</h2>
+     <table><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+     <tbody>${codes.map(c => `<tr><td>${esc(c)} — ${esc((ACCOUNTS[c] || {}).name || "")}</td><td>${fmt(t[c].debit)}</td><td>${fmt(t[c].credit)}</td><td>${fmt(t[c].bal)}</td></tr>`).join("")}
+     <tr><td><b>الإجمالي</b></td><td><b>${fmt(td)}</b></td><td><b>${fmt(tc)}</b></td><td>${Math.abs(td - tc) < 1 ? "متوازن" : fmt(td - tc)}</td></tr></tbody></table>
+     <div class="p-foot">صادر من نظام AC AiR</div>`);
+}
+
 /* ---------- خريطة الشاشات ---------- */
 const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll, cash: vCash, expenses: vExpenses, journal: vJournal, ledger: vLedger, dues: vDues, purchases: vPurchases, quotations: vQuotations, returns: vReturns, workorders: vWorkorders, jobs: vJobs, services: vServices, devices: vDevices, sales: vSales, techs: vTechs, dashboard: vDashboard, analytics: vAnalytics, reports: vReports, settings: vSettings, api: vApi, fbpost: vFbpost };
 
@@ -1409,6 +1517,7 @@ function openCustody(key) {
 
 /* ---------- التشغيل ---------- */
 window.closeSheet = closeSheet;
+window.printInvoice = printInvoice; window.printStatement = printStatement; window.printReports = printReports;
 /* على الآيفون الكيبورد بيغطي الخانة — نقرّبها في النص لما تتفتح */
 document.addEventListener("focusin", e => {
   if (!e.target || !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
