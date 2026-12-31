@@ -98,6 +98,7 @@ function paintNav() {
   $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
+const NO_ENTRY = { cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, payroll: 1, reports: 1, analytics: 1, dashboard: 1, purchases: 1 };
 const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين", dashboard: "لوحة التحليلات", analytics: "التحليلات", reports: "التقارير", settings: "الإعدادات", api: "API", fbpost: "نشر عرض" };
 function render() {
   paintNav();
@@ -106,7 +107,7 @@ function render() {
   $("#ttl").innerHTML = (tab ? "" : '<button class="backbtn" id="backBtn">‹</button>') + esc(TITLES[VIEW] || VIEW);
   $("#sub").textContent = (STATE.company && STATE.company.name ? STATE.company.name : "AC AiR") + " — " + ((STATE.company && STATE.company.branch) || "الفرع الرئيسي");
   $("#who").textContent = (ME.name || "؟").slice(0, 1);
-  $("#main").innerHTML = fn ? fn() : "";
+  $("#main").innerHTML = (!isAdmin() && NO_ENTRY[VIEW]) ? `<div class="card"><h3>الشاشة دي للمدير</h3><p class="sub">صلاحيتك إدخال بيانات — الأرقام المالية مش بتظهر لغير المدير.</p></div>` : (fn ? fn() : "");
   const bb = $("#backBtn"); if (bb) bb.onclick = () => { VIEW = "more"; render(); };
   bind();
 }
