@@ -708,6 +708,25 @@ document.addEventListener("click", e => {
   if (d) return woEvent(d.dataset.done, "done");
 });
 
+/* ===== التحديث التلقائي ===== */
+const BUILD = "2027-01-01-a";
+(async function selfUpdate() {
+  try {
+    if (sessionStorage.getItem("upd_chk") === "1") return;
+    sessionStorage.setItem("upd_chk", "1");
+    const r = await fetch("index.html?_=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const t = await r.text();
+    const m = t.match(/const BUILD = "([^"]+)"/);
+    if (!m || m[1] === BUILD) return;
+    const busy = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    const filled = Array.prototype.some.call(document.querySelectorAll("input,textarea"), function (i) { return i.value && i.offsetParent; });
+    if (busy || filled) return;
+    sessionStorage.removeItem("upd_chk");
+    location.replace(location.pathname + "?u=" + encodeURIComponent(m[1]) + (location.hash || ""));
+  } catch (e) {}
+})();
+
 /* ===== التشغيل ===== */
 (async function boot() {
   if ("serviceWorker" in navigator) {
