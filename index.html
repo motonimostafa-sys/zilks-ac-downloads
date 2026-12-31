@@ -108,6 +108,31 @@
       <button class="btn gray" id="btnLoc">تسجيل بالموقع</button>
     </div>
     <div class="muted" id="geoMsg" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn gray" id="btnPermit">تسجيل حضور بإذن المدير</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="permitForm">
+    <h2>تسجيل حضور بإذن المدير</h2>
+    <p>استخدمه لما تكون مش في المكان — المدير هو اللي يحدد الساعة.</p>
+    <label>التاريخ</label>
+    <input type="date" id="pmDate">
+    <label>السبب</label>
+    <textarea id="pmReason" rows="3" placeholder="اكتب سبب إنك مش قادر تسجّل حضور عادي"
+      style="width:100%;padding:13px 12px;border:1px solid #e3e7ee;border-radius:12px;font-size:15px;font-family:inherit;background:#fff;color:#15202b"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="pmSend">إرسال للمدير</button>
+      <button class="btn ghost" id="pmCancel">إلغاء</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="mgrCard">
+    <h2>المدير</h2>
+    <div class="row">
+      <button class="btn" id="btnPermits">إذونات الحضور</button>
+      <button class="btn ghost" id="btnSheet">شيت الشهر</button>
+    </div>
   </div>
 
   <div class="card">
@@ -159,6 +184,16 @@
     <button class="btn gray" id="setReload">تحديث البيانات من السيرفر</button>
     <button class="btn ghost" id="setForget">تغيير الموظف على الجهاز</button>
   </div>
+  <div class="card" id="mgrLoginCard">
+    <h2>دخول المدير</h2>
+    <p class="muted">بس المدير بيفتح الإذونات وشيت الشهر. ادخل ببيانات البرنامج.</p>
+    <label>اسم المستخدم</label>
+    <input id="mgrUser" dir="ltr" autocomplete="username" autocapitalize="none">
+    <label>كلمة السر</label>
+    <input id="mgrPass" type="password" autocomplete="current-password">
+    <button class="btn" id="mgrDo">دخول</button>
+    <div class="muted" id="mgrMsg" style="margin-top:8px"></div>
+  </div>
   <div class="card">
     <h2>شاشة الكود للمكتب</h2>
     <p class="muted">افتح الشاشة دي على أي جهاز في المكتب — الكود بيتغير كل 60 ثانية.</p>
@@ -176,6 +211,21 @@
     <div class="muted" id="qrLeft" style="margin-top:8px"></div>
     <button class="btn gray" id="qrBack">رجوع</button>
   </div>
+</section>
+
+<section id="scr-permits" class="hide">
+  <div class="card"><h2>إذونات الحضور</h2><p>المدير هو اللي يحدد الساعة اللي يتحسب منها الحضور.</p></div>
+  <div class="list" id="permitsList"></div>
+</section>
+
+<section id="scr-sheet" class="hide">
+  <div class="card">
+    <h2>شيت الشهر</h2>
+    <label>الشهر</label>
+    <input type="month" id="sheetMonth">
+    <button class="btn" id="sheetGo">عرض الشيت</button>
+  </div>
+  <div id="sheetList"></div>
 </section>
 
 <nav class="nav" id="navBar">
@@ -669,5 +719,316 @@ document.addEventListener("click", e => {
   setInterval(tickClock, 1000);
 })();
 </script>
-</body>
+
+<script>
+/* ===== إذونات الحضور + شيت الشهر (إضافة) ===== */
+const REQ_COLL = "attRequests";
+const DEFAULT_START = "09:00";   /* البداية الرسمية لو مفيش إذن معتمد */
+
+function minsOf(t) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+}
+function hhmmOf(mins) {
+  if (mins == null) return "—";
+  const neg = mins < 0; mins = Math.abs(Math.round(mins));
+  return (neg ? "-" : "") + String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
+}
+function myStaffCode() { return String(myCode() || "").toUpperCase(); }
+
+async function pullPermits() { try { return await pullColl(REQ_COLL, 300); } catch (e) { return []; } }
+async function pullStaff() { try { return await pullColl("staff", 200); } catch (e) { return []; } }
+
+/* ---------- الموظف: إرسال طلب ---------- */
+function openPermitForm() {
+  const f = $("#permitForm");
+  $("#pmDate").value = todayISO();
+  $("#pmReason").value = "";
+  f.classList.remove("hide");
+  f.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+async function sendPermit() {
+  const date = $("#pmDate").value || todayISO();
+  const reason = ($("#pmReason").value || "").trim();
+  if (reason.length < 3) return toast("اكتب السبب", true);
+  const code = myCode();
+  if (!code) return toast("سجّل كود الموظف الأول", true);
+  const sid = await myStaffId();
+  const now = new Date();
+  const id = "pm-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
+  const doc = {
+    id: id, staffId: sid || code, staffCode: code, staffName: localStorage.getItem(LS.name) || code,
+    date: date, reason: reason, status: "pending", time: "", decidedBy: "", decidedAt: "",
+    createdAt: now.toISOString(), createdBy: "تطبيق الحضور", device: deviceId()
+  };
+  try {
+    await pushDoc(REQ_COLL, id, doc);
+    $("#permitForm").classList.add("hide");
+    toast("الطلب راح للمدير ✓");
+    renderHome();
+  } catch (e) { toast("مش قادر أبعت الطلب — " + e.message, true); }
+}
+
+/* ---------- المدير: المراجعة ---------- */
+async function decidePermit(id, ok, time) {
+  try {
+    const list = await pullPermits();
+    const r = list.filter(x => String(x.id) === String(id))[0];
+    if (!r) return toast("الطلب مش موجود", true);
+    const now = new Date();
+    const upd = Object.assign({}, r, {
+      status: ok ? "approved" : "rejected", time: ok ? (time || DEFAULT_START) : "",
+      decidedBy: localStorage.getItem("zilks_att_mgrname") || localStorage.getItem(MGR_KEY) || "المدير", decidedAt: now.toISOString()
+    });
+    if (ok) {
+      const aid = "att-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
+      await pushDoc("attendance", aid, {
+        id: aid, staffId: r.staffId, staffCode: r.staffCode || "", date: r.date, kind: "in",
+        at: now.toISOString(), time: upd.time, in: upd.time, method: "permit",
+        by: "إذن المدير", permitId: r.id, device: deviceId()
+      });
+    }
+    await pushDoc(REQ_COLL, r.id, upd);
+    toast(ok ? "اتقبل الإذن — اتحسب حضور من " + upd.time : "الطلب اترفض — اليوم هيتحسب تأخير", false);
+    renderPermits();
+  } catch (e) { toast("مش قادر أحفظ القرار — " + e.message, true); }
+}
+
+async function renderPermits() {
+  const box = $("#permitsList");
+  if (!box) return;
+  box.innerHTML = '<div class="muted">بجيب الطلبات…</div>';
+  const list = await pullPermits();
+  const pend = list.filter(r => r.status === "pending").sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const done = list.filter(r => r.status !== "pending").sort((a, b) => String(b.decidedAt || "").localeCompare(String(a.decidedAt || ""))).slice(0, 15);
+  const card = (r, live) => '<div class="item" style="display:block">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center">' +
+      '<b>' + (r.staffName || r.staffCode || "—") + '</b>' +
+      '<span class="pill ' + (r.status === "approved" ? "" : r.status === "rejected" ? "red" : "amber") + '">' +
+        (r.status === "approved" ? "مقبول " + (r.time || "") : r.status === "rejected" ? "مرفوض" : "منتظر") + '</span></div>' +
+    '<div class="muted" style="margin:6px 0">' + (r.date || "") + ' · ' + (r.reason || "") + '</div>' +
+    (live ? '<label style="margin:8px 0 4px">يتحسب حاضر من الساعة</label>' +
+      '<input type="time" value="' + DEFAULT_START + '" data-pmtime="' + r.id + '">' +
+      '<div class="row" style="margin-top:8px">' +
+        '<button class="btn" data-pmok="' + r.id + '" style="padding:12px;font-size:14px">موافقة وتسجيل الحضور</button>' +
+        '<button class="btn ghost" data-pmno="' + r.id + '" style="padding:12px;font-size:14px">رفض</button></div>'
+      : (r.decidedBy ? '<div class="muted">بواسطة ' + r.decidedBy + '</div>' : '')) +
+    '</div>';
+  box.innerHTML = (pend.length ? '<div class="card"><h2>بانتظار المدير (' + pend.length + ')</h2></div>' + pend.map(r => card(r, true)).join("")
+    : '<div class="card"><p>مفيش إذونات منتظرة.</p></div>') +
+    (done.length ? '<div class="card"><h2>آخر القرارات</h2></div>' + done.map(r => card(r, false)).join("") : "");
+  box.querySelectorAll("[data-pmok]").forEach(b => b.onclick = () => {
+    const t = box.querySelector('[data-pmtime="' + b.dataset.pmok + '"]');
+    decidePermit(b.dataset.pmok, true, t ? t.value : DEFAULT_START);
+  });
+  box.querySelectorAll("[data-pmno]").forEach(b => b.onclick = () => decidePermit(b.dataset.pmno, false, ""));
+}
+
+/* ---------- شيت الشهر (المدير) ---------- */
+function monthOf(d) { return String(d || "").slice(0, 7); }
+async function renderSheet() {
+  const box = $("#sheetList");
+  if (!box) return;
+  const m = $("#sheetMonth").value || monthOf(todayISO());
+  box.innerHTML = '<div class="muted">بحسب الشيت…</div>';
+  try {
+    const [staff, att, reqs] = await Promise.all([pullStaff(), pullColl("attendance", 1000), pullPermits()]);
+    const days = {};
+    att.filter(a => monthOf(a.date) === m).forEach(a => {
+      const key = String(a.staffId || a.staffCode || "");
+      const dk = key + "|" + a.date;
+      (days[dk] = days[dk] || []).push(a);
+    });
+    const permitsBy = {};
+    reqs.filter(r => monthOf(r.date) === m).forEach(r => { permitsBy[String(r.staffId) + "|" + r.date] = r; });
+    const rows = staff.slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))).map(st => {
+      const attDates = Object.keys(days).filter(k => k.indexOf(String(st.id) + "|") === 0 || k.indexOf(String(st.code || "___") + "|") === 0).map(k => k.split("|")[1]);
+      const permDates = Object.keys(permitsBy).filter(k => k.indexOf(String(st.id) + "|") === 0 || k.indexOf(String(st.code || "___") + "|") === 0).map(k => k.split("|")[1]);
+      const dates = Array.from(new Set(attDates.concat(permDates))).sort();
+      let totMin = 0, lateN = 0;
+      const lines = dates.map(date => {
+        const k = String(st.id) + "|" + date;
+        const recs = days[String(st.id) + "|" + date] || days[String(st.code || "___") + "|" + date] || [];
+        const ins = recs.filter(r => r.kind === "in").map(r => r.time || r.in).filter(Boolean).sort();
+        const outs = recs.filter(r => r.kind === "out").map(r => r.time || r.out).filter(Boolean).sort();
+        const firstIn = ins[0] || "", lastOut = outs[outs.length - 1] || "";
+        const pm = permitsBy[String(st.id) + "|" + date] || permitsBy[String(st.code || "___") + "|" + date];
+        const expected = (pm && pm.status === "approved" && pm.time) ? pm.time : DEFAULT_START;
+        const mi = minsOf(firstIn), mo = minsOf(lastOut), me = minsOf(expected);
+        const worked = (mi != null && mo != null && mo >= mi) ? mo - mi : 0;
+        totMin += worked;
+        const lateMin = (mi != null && me != null && mi > me) ? mi - me : 0;
+        const isLate = lateMin > 0 || (pm && pm.status === "rejected");
+        if (isLate) lateN++;
+        return '<div class="item" style="display:block' + (isLate ? ';background:#fdecea;border-color:#f5b7b1' : '') + '">' +
+          '<div style="display:flex;justify-content:space-between">' +
+            '<b dir="ltr">' + date + '</b>' +
+            (isLate ? '<span class="pill red">تأخير ' + (lateMin > 0 ? hhmmOf(lateMin) : "مسجل") + '</span>' : '<span class="pill">' + hhmmOf(worked) + '</span>') +
+          '</div>' +
+          '<div class="muted" style="margin-top:4px" dir="rtl">' + (firstIn ? ('حضور من ' + firstIn + ' للساعة ' + (lastOut || "—")) : 'مفيش حضور مسجل') +
+            (isLate && lateMin > 0 ? ' · المفروض من ' + expected : '') + '</div>' +
+          '</div>';
+      });
+      if (!lines.length) return '';
+      return '<div class="card"><h2>' + (st.name || st.code) + '</h2>' +
+        '<p>' + dates.length + ' يوم · إجمالي ' + hhmmOf(totMin) + (lateN ? ' · ' + lateN + ' يوم تأخير' : '') + '</p>' +
+        '<div class="list">' + lines.join("") + '</div></div>';
+    }).join("");
+    box.innerHTML = rows || '<div class="card"><p>مفيش حضور مسجل الشهر ده.</p></div>';
+  } catch (e) { box.innerHTML = '<div class="card"><p>مش قادر أجيب الشيت — ' + e.message + '</p></div>'; }
+}
+
+/* ---------- ربط الشاشات والأزرار ---------- */
+function paintManagerUI() {
+  const mgr = $("#mgrCard");
+  if (mgr) mgr.classList.toggle("hide", !IS_MANAGER);
+  const pf = $("#permitForm");
+  if (pf && IS_MANAGER) pf.classList.add("hide");
+}
+const _renderHome = renderHome;
+renderHome = async function () { await _renderHome(); paintManagerUI(); };
+const _go = go;
+go = function (name) {
+  _go(name);
+  ["permits", "sheet"].forEach(n => {
+    const el = $("#scr-" + n);
+    if (el) el.classList.toggle("hide", n !== name);
+  });
+  if (name === "permits") renderPermits();
+  if (name === "sheet") {
+    if (!$("#sheetMonth").value) $("#sheetMonth").value = monthOf(todayISO());
+    renderSheet();
+  }
+};
+document.addEventListener("click", function (e) {
+  const t = e.target.closest && e.target.closest("button");
+  if (!t) return;
+  if (t.id === "btnPermit") return openPermitForm();
+  if (t.id === "pmCancel") return $("#permitForm").classList.add("hide");
+  if (t.id === "pmSend") return sendPermit();
+  if (t.id === "btnPermits") return go("permits");
+  if (t.id === "btnSheet") return go("sheet");
+  if (t.id === "sheetGo") return renderSheet();
+});
+</script>
+<script>
+/* ===== دخول المدير (نفس بيانات البرنامج) ===== */
+const B32C = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function b32c(bytes) {
+  let bits = 0, val = 0, out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    val = (val << 8) | bytes[i]; bits += 8;
+    while (bits >= 5) { out += B32C[(val >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32C[(val << (5 - bits)) & 31];
+  return out;
+}
+async function sha512c(bytes) { return new Uint8Array(await crypto.subtle.digest("SHA-512", bytes)); }
+async function hashPassC(pass, salt) {
+  const enc = new TextEncoder();
+  let h = await sha512c(enc.encode(salt + "|" + pass));
+  for (let i = 0; i < 800; i++) h = await sha512c(h);
+  return b32c(h.slice(0, 32));
+}
+const MGR_KEY = "zilks_att_mgr";
+async function managerSignIn() {
+  const u = ($("#mgrUser").value || "").trim(), pw = $("#mgrPass").value || "";
+  const msg = $("#mgrMsg");
+  msg.textContent = "بتأكد…";
+  try {
+    const users = await pullColl("__users", 200);
+    const rec = users.filter(x => String(x.username || "") === u && x.active !== false)[0];
+    if (!rec) { msg.textContent = "اسم المستخدم أو كلمة السر غلط"; return; }
+    const h = await hashPassC(pw, rec.salt || "");
+    if (h !== rec.hash) { msg.textContent = "اسم المستخدم أو كلمة السر غلط"; return; }
+    if (String(rec.role || "").toLowerCase() !== "admin") { msg.textContent = "الحساب ده مش مدير"; return; }
+    localStorage.setItem(MGR_KEY, String(rec.username || u));
+    localStorage.setItem("zilks_att_mgrname", String(rec.name || rec.username || u));
+    msg.textContent = "تمام — إنت داخل كمدير";
+    $("#mgrPass").value = "";
+    IS_MANAGER = true;
+    paintManagerUI();
+    renderHome();
+  } catch (e) { msg.textContent = "مش قادر أتأكد — " + e.message; }
+}
+const _resolveManager = resolveManager;
+resolveManager = async function () {
+  await _resolveManager();
+  if (!IS_MANAGER) IS_MANAGER = !!localStorage.getItem(MGR_KEY);
+  const card = $("#mgrLoginCard");
+  if (card) {
+    card.classList.toggle("hide", IS_MANAGER);
+  }
+  return IS_MANAGER;
+};
+document.addEventListener("click", function (e) {
+  const t = e.target.closest && e.target.closest("button");
+  if (t && t.id === "mgrDo") managerSignIn();
+});
+/* بعد ما الصفحة تحمّل: نحدّد صلاحية المدير ونعيد رسم الرئيسية عشان تظهر أزراره */
+(async function () {
+  if (!myCode()) return;
+  await resolveManager();
+  await renderHome();
+  const card = $("#mgrLoginCard"); if (card) card.classList.toggle("hide", IS_MANAGER);
+})();
+</script><script>
+/* ===== أوامر الشغل: تحديث الحالة في السيستم ===== */
+async function setOrderStatus(woId, status) {
+  const orders = await pullColl("workOrders", 300);
+  const o = orders.filter(x => String(x.id) === String(woId))[0];
+  if (!o) { toast("الأمر مش موجود", true); return false; }
+  const doc = Object.assign({}, o, { status: status });
+  await pushDoc("workOrders", o.id, doc);
+  return true;
+}
+/* بنستبدل الدالة القديمة: بتسجل الحدث وبتحّدث حالة الأمر في نفس الوقت، والموقع اختياري */
+woEvent = async function (woId, kind) {
+  /* نقفل أزرار الأمر فورًا عشان مايتداسش مرتين على أوامر مختلفة */
+  document.querySelectorAll('[data-arrive="' + woId + '"],[data-done="' + woId + '"],[data-cancel="' + woId + '"]').forEach(function (b) { b.disabled = true; });
+  let lat = null, lng = null, dist = null;
+  try {
+    const pos = await getPosition();
+    const p = place();
+    lat = pos.lat; lng = pos.lng;
+    dist = metersBetween({ lat: p.lat, lng: p.lng }, pos);
+  } catch (e) { /* من غير موقع — بنكمل */ }
+  const now = new Date();
+  const id = "woe-" + now.getTime() + "-" + Math.random().toString(36).slice(2, 6);
+  try {
+    await pushDoc("wo_events", id, {
+      id: id, woId: woId, staffId: CACHED_STAFF_ID || myCode(), staffCode: myCode(), kind: kind,
+      at: now.toISOString(), time: hhmm(now), date: todayISO(), lat: lat, lng: lng, distance: dist,
+      by: "تطبيق الحضور"
+    });
+  } catch (e) { /* الحدث مش أساسي — الحالة أهم */ }
+  try {
+    await setOrderStatus(woId, kind === "arrive" ? "active" : kind === "done" ? "done" : "cancel");
+    toast(kind === "arrive" ? "اتسجل وصولك — الأمر بقى شغال ✓" : kind === "done" ? "اتقفل الأمر — خلص ✓" : "الأمر اتلغى ✓");
+  } catch (e) { toast("مش قادر أحدّث الأمر — " + e.message, true); }
+  renderOrders();
+};
+/* بعد رسم الأوامر: نضيف زر «اتلغى» لكل أمر مفتوح */
+const _renderOrders = renderOrders;
+renderOrders = async function () {
+  await _renderOrders();
+  const box = $("#ordersList");
+  if (!box) return;
+  box.querySelectorAll('[data-done]').forEach(function (btn) {
+    const id = btn.dataset.done;
+    if (box.querySelector('[data-cancel="' + id + '"]')) return;
+    const row = btn.parentElement;
+    const c = document.createElement("button");
+    c.className = "btn ghost";
+    c.dataset.cancel = id;
+    c.style.padding = "10px;font-size:13px";
+    c.textContent = "اتلغى";
+    row.appendChild(c);
+  });
+};
+document.addEventListener("click", function (e) {
+  const c = e.target.closest && e.target.closest("[data-cancel]");
+  if (c) { e.preventDefault(); e.stopPropagation(); woEvent(c.dataset.cancel, "cancel"); }
+}, true);
+</script></body>
 </html>
