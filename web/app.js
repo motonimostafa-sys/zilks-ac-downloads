@@ -12,7 +12,7 @@ const H = { apikey: CFG.key, Authorization: "Bearer " + CFG.key, "Content-Type":
 let STATE = null, ME = null, ROWS = {}, VIEW = "entry";
 
 async function pull() {
-  const q = CFG.url + "/rest/v1/" + CFG.table + "?company_id=eq." + encodeURIComponent(CFG.company) + "&select=coll,id,doc&limit=5000";
+  const q = CFG.url + "/rest/v1/" + CFG.table + "?company_id=eq." + encodeURIComponent(CFG.company) + "&deleted=eq.false&select=coll,id,doc&limit=5000";
   const r = await fetch(q, { headers: H });
   if (!r.ok) throw new Error("تعذر تحميل البيانات (" + r.status + ")");
   const list = await r.json();
@@ -56,8 +56,17 @@ async function hashPass(pass, salt) {
   for (let i = 0; i < 800; i++) h = await sha512(h);
   return b32(h.slice(0, 32));
 }
+/* الدخول بيقرا المستخدمين بس — مفيش أي بيانات شركة بتتحمل قبل ما الدخول ينجح */
+async function pullUsers() {
+  const q = CFG.url + "/rest/v1/" + CFG.table + "?company_id=eq." + encodeURIComponent(CFG.company) + "&coll=eq.__users&deleted=eq.false&select=coll,id,doc&limit=200";
+  const r = await fetch(q, { headers: H });
+  if (!r.ok) throw new Error("تعذر الاتصال بالسيرفر (" + r.status + ")");
+  const list = await r.json();
+  STATE = STATE || {}; STATE.__users = list.map(x => x.doc).filter(Boolean);
+  return STATE.__users;
+}
 async function login(username, pass) {
-  await pull();
+  await pullUsers();
   const users = STATE.__users || [];
   const u = users.find(x => String(x.username) === String(username).trim() && x.active !== false);
   if (!u) return { ok: false, error: "اسم المستخدم أو كلمة السر غلط" };
@@ -85,18 +94,24 @@ const NAV = [
   { id: "more", t: "تاني", ic: "⋯" }
 ];
 function paintNav() {
-  $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${VIEW === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
+  const onTab = NAV.some(n => n.id === VIEW) ? VIEW : "more";
+  $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
+const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد" };
 function render() {
   paintNav();
-  const t = NAV.find(n => n.id === VIEW);
-  $("#ttl").textContent = VIEW === "entry" ? "تسجيل" : (t ? t.t : "");
+  const tab = NAV.find(n => n.id === VIEW);
+  const fn = VIEWS[VIEW] || vMore;
+  $("#ttl").innerHTML = (tab ? "" : '<button class="backbtn" id="backBtn">‹</button>') + esc(TITLES[VIEW] || VIEW);
   $("#sub").textContent = (STATE.company && STATE.company.name ? STATE.company.name : "AC AiR") + " — " + ((STATE.company && STATE.company.branch) || "الفرع الرئيسي");
   $("#who").textContent = (ME.name || "؟").slice(0, 1);
-  const fn = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore }[VIEW];
   $("#main").innerHTML = fn ? fn() : "";
+  const bb = $("#backBtn"); if (bb) bb.onclick = () => { VIEW = "more"; render(); };
   bind();
+}
+function countTile(l, v) {
+  return `<div class="kpi"><div class="l">${l}</div><div class="v">${fmt(v)}</div></div>`;
 }
 function moneyTile(l, v, cls) {
   return `<div class="kpi"><div class="l">${l}</div><div class="v ${cls || ""}">${showMoney() ? fmt(v) : "—"}<small>ج.م</small></div></div>`;
@@ -171,9 +186,294 @@ function vParties() {
       const amt = !showMoney() ? "" : pos.recv > 0 ? `<span style="color:#B42318">${fmt(pos.recv)}</span>` : pos.pay > 0 ? `<span style="color:#B54708">${fmt(pos.pay)}</span>` : `<span style="color:#667085">0</span>`;
       return `<div class="row" data-pty="${esc(p.name)}"><div><div class="t">${esc(p.name)}</div><div class="s">${esc(ph || (pos.pay > 0 ? "مورد" : has ? "" : "بدون حركة"))}</div></div><div class="amt">${amt}</div></div>`; }).join("") || '<div class="empty">مفيش عملاء</div>'}</div>`;
 }
+
+
+/* ================= محرك الحسابات — نفس منطق البرنامج ================= */
+const ACCOUNTS = {
+  "1101": { name: "النقدية بالخزينة", group: "1" }, "1102": { name: "البنك التجاري — جاري", group: "1" },
+  "1201": { name: "العملاء (مدينون)", group: "1" }, "1301": { name: "المخزون — وحدات وقطع غيار", group: "1" },
+  "1402": { name: "عهد الموظفين", group: "1" }, "1401": { name: "أصول ثابتة", group: "1" },
+  "2101": { name: "الموردون (دائنون)", group: "2" }, "2102": { name: "مرتبات مستحقة", group: "2" },
+  "3101": { name: "رأس المال", group: "3" }, "3201": { name: "أرباح محتجزة", group: "3" },
+  "4101": { name: "مبيعات وحدات التكييف", group: "4" }, "4102": { name: "إيرادات التركيب والتأسيس", group: "4" },
+  "4103": { name: "عقود الصيانة", group: "4" }, "4104": { name: "قطع غيار", group: "4" },
+  "5101": { name: "تكلفة الوحدات المشتراة", group: "5" }, "5102": { name: "مواسير وكابلات مستهلكة", group: "5" },
+  "6101": { name: "أجور الفنيين والمساعدين", group: "6" }, "6102": { name: "إيجار المعرض والمخزن", group: "6" },
+  "6103": { name: "كهرباء ومياه واتصالات", group: "6" }, "6104": { name: "تسويق وإعلانات", group: "6" },
+  "6105": { name: "انتقالات ومصروفات تشغيل", group: "6" }, "6106": { name: "صيانة وتشغيل", group: "6" },
+  "6107": { name: "مصروفات عامة ومتفرقة", group: "6" }, "6108": { name: "سلف العاملين", group: "6" },
+  "6109": { name: "إضافي وحوافز", group: "6" }
+};
+const GROUPS = { "1": "الأصول", "2": "الالتزامات", "3": "حقوق الملكية", "4": "الإيرادات", "5": "تكلفة المبيعات", "6": "المصروفات التشغيلية" };
+const REV_ACC = ["4101", "4102", "4103", "4104"];
+const monthKey = d => String(d || "").slice(0, 7);
+const payAccOf = m => { const v = String(m == null ? "" : m); if (v === "cash") return "1101"; if (v === "bank") return "1102"; return /^1\d{3}$/.test(v) ? v : "1101"; };
+const itemById = id => (STATE.items || []).find(i => String(i.id) === String(id));
+const docOwner = d => (d && (d.createdBy || d.by) ? (d.createdBy || d.by) : "—");
+
+/* آخر سعر شراء معروف لصنف */
+function lastPurchaseCost(itemId) {
+  if (!itemId) return 0;
+  let best = 0, bestDate = "";
+  (STATE.invoices || []).forEach(inv => {
+    if (inv.type !== "purchase") return;
+    (inv.items || []).forEach(l => {
+      if (!l || String(l.itemId) !== String(itemId)) return;
+      const v = num(l.buyPrice) > 0 ? num(l.buyPrice) : num(l.price);
+      if (v > 0 && String(inv.date || "") >= bestDate) { best = v; bestDate = String(inv.date || ""); }
+    });
+  });
+  return best;
+}
+function lineCost(it) {
+  if (!it) return 0;
+  const own = num(it.buyPrice) > 0 ? num(it.buyPrice) : num(it.buy);
+  if (own > 0) return own;
+  const linked = it.itemId ? itemById(it.itemId) : null;
+  if (linked) {
+    const v = num(linked.buyPrice) > 0 ? num(linked.buyPrice) : num(linked.cost);
+    if (v > 0) return v;
+  }
+  return lastPurchaseCost(it.itemId);
+}
+function invCost(inv) { return (inv.items || []).reduce((s, it) => s + lineCost(it) * num(it.qty), 0); }
+function retAmount(r) { return r.total != null ? num(r.total) : (r.items || []).reduce((a, it) => a + num(it.qty) * num(it.price), 0); }
+function returnsAll(month) { return (STATE.returns || []).filter(r => !month || monthKey(r.date) === month).reduce((a, r) => a + retAmount(r), 0); }
+function returnsForParty(party, month) { return (STATE.returns || []).filter(r => r.party === party && (!month || monthKey(r.date) === month)).reduce((a, r) => a + retAmount(r), 0); }
+function returnsCostOn(date) {
+  return (STATE.returns || []).filter(r => r.date === date).reduce((sum, r) => {
+    const inv = (STATE.invoices || []).find(i => i.no === r.invNo);
+    return sum + (r.items || []).reduce((x, it) => { const line = inv && inv.items ? inv.items[Number(it.idx)] : null; return x + (line ? lineCost(line) : 0) * num(it.qty); }, 0);
+  }, 0);
+}
+
+/* كل الحركات المحاسبية — نفس مصدر البرنامج */
+function postings() {
+  const out = [];
+  (STATE.invoices || []).forEach(inv => {
+    const total = invTotal(inv), by = docOwner(inv);
+    if (inv.type === "sale") {
+      out.push({ date: inv.date, ref: inv.no, desc: "فاتورة مبيعات " + inv.no + " — " + inv.party, account: "1201", debit: total, credit: 0, by: by });
+      out.push({ date: inv.date, ref: inv.no, desc: "إيراد " + inv.no, account: inv.revenueAccount || "4101", debit: 0, credit: total, by: by });
+      const cg = invCost(inv);
+      if (cg > 0) {
+        out.push({ date: inv.date, ref: inv.no, desc: "تكلفة مبيعات " + inv.no, account: "5101", debit: cg, credit: 0, by: by });
+        out.push({ date: inv.date, ref: inv.no, desc: "تكلفة مبيعات " + inv.no, account: "1301", debit: 0, credit: cg, by: by });
+      }
+    } else {
+      out.push({ date: inv.date, ref: inv.no, desc: "فاتورة مشتريات " + inv.no + " — " + inv.party, account: "1301", debit: total, credit: 0, by: by });
+      out.push({ date: inv.date, ref: inv.no, desc: "مورد " + inv.no, account: "2101", debit: 0, credit: total, by: by });
+    }
+    (inv.payments || []).forEach(p => {
+      const acc = payAccOf(p.method);
+      if (inv.type === "sale") {
+        out.push({ date: p.date, ref: inv.no, desc: "تحصيل " + inv.no, account: acc, debit: num(p.amount), credit: 0, by: by });
+        out.push({ date: p.date, ref: inv.no, desc: "تحصيل " + inv.no, account: "1201", debit: 0, credit: num(p.amount), by: by });
+      } else {
+        out.push({ date: p.date, ref: inv.no, desc: "سداد " + inv.no, account: "2101", debit: num(p.amount), credit: 0, by: by });
+        out.push({ date: p.date, ref: inv.no, desc: "سداد " + inv.no, account: acc, debit: 0, credit: num(p.amount), by: by });
+      }
+    });
+  });
+  (STATE.services || []).forEach(sv => {
+    const amt = num(sv.amount); if (!amt) return;
+    const acc = sv.method === "1102" ? "1102" : "1101", by = docOwner(sv);
+    out.push({ date: sv.date, ref: "SRV-" + (sv.no || ""), desc: (sv.kind === "maintain" ? "صيانة — " : "أعمال تركيب — ") + (sv.party || ""), account: acc, debit: amt, credit: 0, by: by });
+    out.push({ date: sv.date, ref: "SRV-" + (sv.no || ""), desc: "إيراد " + (sv.kind === "maintain" ? "صيانة" : "أعمال تركيب"), account: sv.kind === "maintain" ? "4103" : "4102", debit: 0, credit: amt, by: by });
+  });
+  (STATE.custody || []).forEach(c => {
+    const amt = num(c.amount); if (!amt) return;
+    const acc = payAccOf(c.payFrom || "1101"), who = c.staffName || "", by = docOwner(c);
+    if (c.kind === "issue") {
+      out.push({ date: c.date, ref: "عهدة", desc: "تسليم عهدة" + (who ? " — " + who : ""), account: "1402", debit: amt, credit: 0, by: by });
+      out.push({ date: c.date, ref: "عهدة", desc: "تسليم عهدة" + (who ? " — " + who : ""), account: acc, debit: 0, credit: amt, by: by });
+    } else if (c.kind === "return") {
+      out.push({ date: c.date, ref: "عهدة", desc: "استرجاع عهدة" + (who ? " — " + who : ""), account: acc, debit: amt, credit: 0, by: by });
+      out.push({ date: c.date, ref: "عهدة", desc: "استرجاع عهدة" + (who ? " — " + who : ""), account: "1402", debit: 0, credit: amt, by: by });
+    }
+  });
+  (STATE.expenses || []).forEach(e => {
+    const amt = num(e.amount); if (!amt) return;
+    const acc = e.custodyId ? "1402" : payAccOf(e.payFrom || "1101"), by = docOwner(e);
+    out.push({ date: e.date, ref: e.no || e.id, desc: "مصروف — " + (e.desc || e.cat || ""), account: e.acc || "6107", debit: amt, credit: 0, by: by });
+    out.push({ date: e.date, ref: e.no || e.id, desc: "مصروف — " + (e.desc || e.cat || ""), account: acc, debit: 0, credit: amt, by: by });
+  });
+  (STATE.journal || []).forEach(j => (j.lines || []).forEach(l => {
+    out.push({ date: j.date, ref: j.no, desc: j.desc, account: l.account, debit: num(l.debit), credit: num(l.credit), by: docOwner(j) });
+  }));
+  return out;
+}
+function accountTotals() {
+  const t = {};
+  Object.keys(ACCOUNTS).forEach(c => t[c] = { debit: 0, credit: 0 });
+  postings().forEach(p => { if (!t[p.account]) t[p.account] = { debit: 0, credit: 0 }; t[p.account].debit += num(p.debit); t[p.account].credit += num(p.credit); });
+  Object.keys(t).forEach(c => t[c].bal = t[c].debit - t[c].credit);
+  return t;
+}
+function partyBalances(type) {
+  const map = {};
+  (STATE.invoices || []).filter(i => i.type === type).forEach(inv => {
+    const k = String(inv.party || "—");
+    const b = map[k] || (map[k] = { name: k, invoiced: 0, paid: 0, open: 0 });
+    b.invoiced += invTotal(inv); b.paid += invPaid(inv); b.open += Math.max(0, invTotal(inv) - invPaid(inv));
+  });
+  if (type === "sale") Object.values(map).forEach(b => { const cr = returnsForParty(b.name); b.returns = cr; b.invoiced -= cr; b.open = Math.max(0, b.open - cr); });
+  return Object.values(map).sort((a, b) => b.invoiced - a.invoiced);
+}
+function liqCat(d0) {
+  const d = String(d0 || "");
+  if (d.indexOf("تحصيل") === 0) return "sales";
+  if (d.indexOf("صيانة") === 0 || d.indexOf("أعمال") === 0) return "services";
+  if (d.indexOf("سداد") === 0) return "purchases";
+  if (d.indexOf("مصروف") === 0) return "expenses";
+  if (d.indexOf("عهدة") >= 0) return "custody";
+  return "other";
+}
+const LIQ_LABEL = { sales: "مبيعات وتحصيلات عملاء", services: "أعمال وتركيب وصيانة", purchases: "مشتريات مدفوعة", expenses: "مصروفات", custody: "عهدة", other: "قيود أخرى" };
+function liquidity(month) {
+  const t = accountTotals();
+  const rows = [{ code: "1101", name: "الخزينة" }, { code: "1102", name: "البنك / المحفظة" }].map(b => ({ code: b.code, name: b.name, bal: (t[b.code] || { bal: 0 }).bal }));
+  const cash = rows.filter(r => r.code === "1101").reduce((s, r) => s + r.bal, 0);
+  const bank = rows.filter(r => r.code !== "1101").reduce((s, r) => s + r.bal, 0);
+  const recv = partyBalances("sale").reduce((s, p) => s + Math.max(0, num(p.open)), 0);
+  const pay = partyBalances("purchase").reduce((s, p) => s + Math.max(0, num(p.open)), 0);
+  const box = {}; rows.forEach(r => box[r.code] = { open: 0, din: 0, dout: 0 });
+  const per = {}, others = [];
+  postings().forEach(p => {
+    const b = box[p.account]; if (!b) return;
+    const v = num(p.debit) - num(p.credit), mk = monthKey(p.date);
+    if (month && mk && mk < month) { b.open += v; return; }
+    if (month && mk && mk > month) return;
+    if (v >= 0) b.din += v; else b.dout += -v;
+    const k = liqCat(p.desc); per[k] = (per[k] || 0) + v;
+    if (k === "other") others.push({ date: p.date, desc: p.desc, ref: p.ref, v: v });
+  });
+  rows.forEach(r => { const b = box[r.code]; b.close = b.open + b.din - b.dout; });
+  return {
+    rows, box, cash, bank, total: cash + bank, recv, pay, per, others,
+    openTotal: rows.reduce((s, r) => s + box[r.code].open, 0),
+    inTotal: rows.reduce((s, r) => s + box[r.code].din, 0),
+    outTotal: rows.reduce((s, r) => s + box[r.code].dout, 0)
+  };
+}
+
+/* ---------- المخزون ---------- */
+const stkItems = () => (Array.isArray(STATE.items) ? STATE.items : []);
+const stkMoves = () => (Array.isArray(STATE.moves) ? STATE.moves : []);
+function invoiceMoves() {
+  const out = [];
+  (STATE.invoices || []).forEach(inv => (inv.items || []).forEach((it, i) => {
+    if (!it.itemId || num(it.qty) <= 0) return;
+    if (!stkItems().some(x => String(x.id) === String(it.itemId))) return;
+    out.push({ id: "auto:" + inv.no + ":" + i, date: inv.date, itemId: it.itemId, kind: inv.type === "sale" ? "out" : "in", qty: num(it.qty), ref: inv.no, party: inv.party, note: (inv.type === "sale" ? "مبيعات " : "مشتريات ") + inv.no + " — " + (inv.party || "") });
+  }));
+  return out;
+}
+function returnMoves() {
+  const out = [];
+  (STATE.returns || []).forEach(r => (r.items || []).forEach((it, i) => {
+    if (!it.itemId || num(it.qty) <= 0) return;
+    if (!stkItems().some(x => String(x.id) === String(it.itemId))) return;
+    out.push({ id: "ret:" + r.no + ":" + i, date: r.date, itemId: it.itemId, kind: "in", qty: num(it.qty), ref: r.no, party: r.party, note: "مرتجع " + r.no });
+  }));
+  return out;
+}
+const allMoves = () => stkMoves().concat(invoiceMoves()).concat(returnMoves());
+function stockRow(it) {
+  const mv = allMoves().filter(m => String(m.itemId) === String(it.id));
+  const inQty = mv.filter(m => m.kind === "in").reduce((s, m) => s + num(m.qty), 0);
+  const outQty = mv.filter(m => m.kind === "out").reduce((s, m) => s + num(m.qty), 0);
+  const opening = num(it.opening), balance = opening + inQty - outQty, min = num(it.min);
+  return { id: it.id, name: it.name, code: it.code || "", unit: it.unit || "", opening, inQty, outQty, balance, min, low: balance < 0 || (min > 0 && balance < min) };
+}
+function stockRows() { return stkItems().map(stockRow).sort((a, b) => (a.code || "\uffff").localeCompare(b.code || "\uffff") || String(a.name).localeCompare(String(b.name))); }
+
+/* ---------- المرتبات ---------- */
+function payrollFor(month) {
+  const m = month || monthKey(today());
+  const staff = (STATE.staff || []).filter(x => x.active !== false);
+  const recs = (STATE.payroll || []).filter(p => p.month === m);
+  const sumKind = (key, staffId) => (STATE[key] || []).filter(x => x && String(x.staffId) === String(staffId) && monthKey(x.date) === m).reduce((a, x) => a + num(x.amount), 0);
+  if (!staff.length || m !== monthKey(today())) return recs.reduce((a, p) => a + num(p.base) + num(p.bonus) - num(p.deduction), 0);
+  return staff.reduce((a, x) => {
+    const rec = recs.find(p => String(p.staffId) === String(x.id));
+    const base = rec ? num(rec.base) : num(x.salary), bonus = rec ? num(rec.bonus) : 0, ded = rec ? num(rec.deduction) : 0;
+    return a + base + bonus - ded;
+  }, 0);
+}
+function payrollPaidFor(month) {
+  return (STATE.payroll || []).filter(p => (!month || p.month === month) && p.paid).reduce((a, p) => a + num(p.base) + num(p.bonus) - num(p.deduction), 0);
+}
+
+/* ================= شاشات المجموعة 1 ================= */
+const SUBS = { inventory: "bal", custody: "people" };
+function subBar(view, list) {
+  return `<div class="subbar">${list.map(x => `<button data-subview="${view}" data-sub="${x.k}" class="${(SUBS[view] || list[0].k) === x.k ? "on" : ""}">${x.t}</button>`).join("")}</div>`;
+}
+function vInventory() {
+  const s = SUBS.inventory || "bal";
+  const rows = stockRows();
+  const low = rows.filter(r => r.low);
+  const head = subBar("inventory", [{ k: "bal", t: "أرصدة" }, { k: "items", t: "الأصناف" }, { k: "moves", t: "الحركات" }]);
+  if (s === "moves") {
+    const mv = allMoves().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 200);
+    return head + `<div class="card"><h3>حركات المخزون (${mv.length})</h3><p class="sub">كل حركة من فاتورة أو مرتجع بتتحدّث لوحدها</p>
+      ${mv.map(m => `<div class="row"><div><div class="t">${esc(itemById(m.itemId) ? itemById(m.itemId).name : "صنف محذوف")}</div><div class="s">${esc(String(m.date || "").slice(0, 10))} · ${esc(m.note || "")}</div></div><div class="amt" style="color:${m.kind === "in" ? "#0E7C3A" : "#B42318"}">${m.kind === "in" ? "+" : "−"}${fmt(m.qty)}</div></div>`).join("") || '<div class="empty">مفيش حركات</div>'}</div>`;
+  }
+  if (s === "items") {
+    return head + `<div class="kpis">${countTile("عدد الأصناف", rows.length)}${countTile("تحت الحد", low.length)}</div>
+      <div class="card"><h3>الأصناف (${rows.length})</h3><p class="sub">كود · اسم · وحدة · أقل سعر شراء</p>
+      ${rows.map(r => `<div class="row" data-item="${esc(r.id)}"><div><div class="t">${esc(r.name)}</div><div class="s">${esc(r.code || "بدون كود")} · ${esc(r.unit || "وحدة")}</div></div><div class="amt">${showMoney() ? fmt(lineCost({ itemId: r.id })) : ""}</div></div>`).join("") || '<div class="empty">مفيش أصناف</div>'}</div>`;
+  }
+  return head + `<div class="kpis">${countTile("أصناف تحت الحد", low.length)}${countTile("إجمالي الوحدات", rows.reduce((s, r) => s + r.balance, 0))}</div>
+    <div class="card"><h3>أرصدة المخزون (${rows.length})</h3><p class="sub">افتتاحي + داخل − خارج = الرصيد · الأحمر تحت الحد</p>
+    ${rows.map(r => `<div class="row" data-item="${esc(r.id)}"><div><div class="t">${esc(r.name)}</div><div class="s">${esc(r.code || "")} · ${fmt(r.opening)} + ${fmt(r.inQty)} − ${fmt(r.outQty)}</div></div>
+      <div class="amt"><span class="chip ${r.low ? "warn" : ""}">${fmt(r.balance)} ${esc(r.unit || "")}</span></div></div>`).join("") || '<div class="empty">مفيش أصناف</div>'}</div>`;
+}
+function custodyRows() {
+  const map = {};
+  (STATE.custody || []).forEach(c => {
+    const k = String(c.staffId || c.staffName || "—");
+    const b = map[k] || (map[k] = { id: k, name: c.staffName || "بدون اسم", issued: 0, returned: 0, open: 0, n: 0 });
+    b.n++;
+    if (c.kind === "issue") b.issued += num(c.amount); else if (c.kind === "return") b.returned += num(c.amount);
+    b.open = b.issued - b.returned;
+  });
+  return Object.values(map).sort((a, b) => b.open - a.open);
+}
+function vCustody() {
+  const s = SUBS.custody || "people";
+  const ppl = custodyRows();
+  const list = (STATE.custody || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const head = subBar("custody", [{ k: "people", t: "الأرصدة" }, { k: "list", t: "الحركات" }]);
+  const totOpen = ppl.reduce((a, p) => a + Math.max(0, p.open), 0);
+  if (s === "list") {
+    return head + `<div class="card"><h3>حركات العهد (${list.length})</h3>
+      ${list.map(c => `<div class="row"><div><div class="t">${esc(c.staffName || "بدون اسم")}</div><div class="s">${esc(String(c.date || "").slice(0, 10))} · ${c.kind === "issue" ? "تسليم" : "استرجاع"}${c.reason ? " · " + esc(c.reason) : ""}</div></div><div class="amt" style="color:${c.kind === "issue" ? "#B42318" : "#0E7C3A"}">${showMoney() ? fmt(c.amount) : ""}</div></div>`).join("") || '<div class="empty">مفيش حركات عهد</div>'}</div>`;
+  }
+  return head + `<div class="kpis">${moneyTile("إجمالي العهد القائمة", totOpen)}${countTile("عدد الموظفين", ppl.length)}</div>
+    <div class="card"><h3>عهد الموظفين (${ppl.length})</h3><p class="sub">المسلَّم − المسترجَع = اللي في ذمته</p>
+    ${ppl.map(p => `<div class="row" data-cust="${esc(p.id)}"><div><div class="t">${esc(p.name)}</div><div class="s">${p.n} حركة · مسلَّم ${showMoney() ? fmt(p.issued) : "—"} · مرتجَع ${showMoney() ? fmt(p.returned) : "—"}</div></div>
+      <div class="amt"><span class="chip ${p.open > 0 ? "mid" : ""}">${showMoney() ? fmt(p.open) : "—"}</span></div></div>`).join("") || '<div class="empty">مفيش عهد مسجلة</div>'}</div>`;
+}
+
+/* ---------- مركز الشاشات ---------- */
+const HUB = [
+  { g: "المبيعات", items: [{ v: "invoices", t: "الفواتير" }, { v: "quotations", t: "عروض الأسعار" }, { v: "returns", t: "مرتجعات المبيعات" }, { v: "sales", t: "فريق السيلز" }] },
+  { g: "المشتريات والمستحقات", items: [{ v: "purchases", t: "المشتريات" }, { v: "dues", t: "المستحقات والديون" }, { v: "parties", t: "العملاء والموردين" }] },
+  { g: "المخزون", items: [{ v: "inventory", t: "المخزون" }] },
+  { g: "العهد", items: [{ v: "custody", t: "العهد" }] },
+  { g: "الموارد البشرية", items: [{ v: "staff", t: "الموظفين" }, { v: "attendance", t: "الحضور" }, { v: "payroll", t: "المرتبات" }] },
+  { g: "الحسابات", items: [{ v: "cash", t: "الخزينة والسيولة" }, { v: "expenses", t: "المصروفات" }, { v: "journal", t: "القيود اليومية" }, { v: "ledger", t: "دليل الحسابات" }] },
+  { g: "التشغيل", items: [{ v: "workorders", t: "أوامر الشغل" }, { v: "jobs", t: "عمليات تحت التنفيذ" }, { v: "services", t: "إيرادات الأعمال والصيانة" }, { v: "devices", t: "الأجهزة بالسيريال" }] },
+  { g: "التقارير", items: [{ v: "dashboard", t: "لوحة التحليلات" }, { v: "analytics", t: "التحليلات" }, { v: "reports", t: "التقارير" }] },
+  { g: "الإعدادات", items: [{ v: "settings", t: "الإعدادات" }] }
+];
 function vMore() {
-  return `<div class="card"><h3>قريب</h3><p class="sub">باقي الشاشات بتتضاف على نفس الرابط — المخزون، العهد، المرتبات، الحسابات</p></div>
-  <div class="card"><h3>حسابي</h3><div class="row"><div><div class="t">${esc(ME.name || "")}</div><div class="s">${esc(ME.role === "admin" ? "مدير" : "إدخال بيانات")}</div></div></div></div>`;
+  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1 };
+  const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
+  return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
+    HUB.map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
 }
 
 /* ---------- الحركات ---------- */
@@ -182,6 +482,10 @@ function bind() {
   document.querySelectorAll("[data-inv]").forEach(r => r.onclick = () => openInvoice(r.dataset.inv));
   document.querySelectorAll("[data-cmp]").forEach(r => r.onclick = () => openComplaint(r.dataset.cmp));
   document.querySelectorAll("[data-pty]").forEach(r => r.onclick = () => openParty(r.dataset.pty));
+  document.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { SUBS[b.dataset.subview] = b.dataset.sub; render(); });
+  document.querySelectorAll("[data-goto]").forEach(r => r.onclick = () => { VIEW = r.dataset.goto; render(); });
+  document.querySelectorAll("[data-item]").forEach(r => r.onclick = () => openItem(r.dataset.item));
+  document.querySelectorAll("[data-cust]").forEach(r => r.onclick = () => openCustody(r.dataset.cust));
 }
 function openInvoice(id) {
   const i = (STATE.invoices || []).find(x => String(x.id) === String(id)); if (!i) return;
@@ -309,6 +613,30 @@ const ACT = {
   }
 };
 
+/* ---------- خريطة الشاشات ---------- */
+const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody };
+
+function openItem(id) {
+  const it = itemById(id); if (!it) return;
+  const r = stockRow(it);
+  const mv = allMoves().filter(m => String(m.itemId) === String(id)).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30);
+  sheet(`<h2>${esc(it.name)}</h2><p class="sub">${esc(it.code || "بدون كود")} · ${esc(it.unit || "وحدة")}${showMoney() ? " · شراء " + fmt(lineCost({ itemId: id })) + " ج.م" : ""}</p>
+    <div class="kpis">${moneyTile("الرصيد", r.balance)}${moneyTile("تحت الحد", r.min > 0 ? r.min : 0)}</div>
+    <div class="row"><div class="t">افتتاحي</div><div class="amt">${fmt(r.opening)}</div></div>
+    <div class="row"><div class="t">داخل</div><div class="amt" style="color:#0E7C3A">${fmt(r.inQty)}</div></div>
+    <div class="row"><div class="t">خارج</div><div class="amt" style="color:#B42318">${fmt(r.outQty)}</div></div>
+    <h2 style="margin-top:14px">آخر الحركات</h2>
+    ${mv.map(m => `<div class="row"><div><div class="t">${esc(m.note || "")}</div><div class="s">${esc(String(m.date || "").slice(0, 10))}</div></div><div class="amt" style="color:${m.kind === "in" ? "#0E7C3A" : "#B42318"}">${m.kind === "in" ? "+" : "−"}${fmt(m.qty)}</div></div>`).join("") || '<div class="empty">مفيش حركات</div>'}
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+}
+function openCustody(key) {
+  const rows = (STATE.custody || []).filter(c => String(c.staffId || c.staffName || "—") === String(key)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const p = custodyRows().find(x => String(x.id) === String(key));
+  sheet(`<h2>${esc(p ? p.name : "عهدة")}</h2><p class="sub">${showMoney() ? "في ذمته " + fmt(p ? p.open : 0) + " ج.م" : ""}</p>
+    ${rows.map(c => `<div class="row"><div><div class="t">${c.kind === "issue" ? "تسليم عهدة" : "استرجاع عهدة"}${c.reason ? " — " + esc(c.reason) : ""}</div><div class="s">${esc(String(c.date || "").slice(0, 10))}${c.note ? " · " + esc(c.note) : ""}</div></div><div class="amt">${showMoney() ? fmt(c.amount) : ""}</div></div>`).join("") || '<div class="empty">مفيش حركات</div>'}
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+}
+
 /* ---------- التشغيل ---------- */
 window.closeSheet = closeSheet;
 /* على الآيفون الكيبورد بيغطي الخانة — نقرّبها في النص لما تتفتح */
@@ -324,6 +652,7 @@ $("#lDo").onclick = async () => {
     const r = await login($("#lUser").value, $("#lPass").value);
     if (!r.ok) { err.textContent = r.error; err.classList.add("on"); $("#lDo").textContent = "دخول"; return; }
     ME = r.user;
+    await pull();
     try { localStorage.setItem("acweb_user", JSON.stringify({ username: ME.username })); } catch (e) {}
     $("#login").classList.add("hide"); $("#app").classList.remove("hide");
     render();
