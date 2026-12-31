@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0E7C6B">
+<title>AC AiR</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="login" class="login">
+  <div class="logo">AC</div>
+  <h1>AC AiR للتكييف والتجارة</h1>
+  <p>سجّل دخولك بنفس بيانات البرنامج</p>
+  <div class="field"><label>اسم المستخدم</label><input id="lUser" autocomplete="username" autocapitalize="none"></div>
+  <div class="field"><label>كلمة السر</label><input id="lPass" type="password" autocomplete="current-password"></div>
+  <div class="err" id="lErr"></div>
+  <button class="btn" id="lDo">دخول</button>
+</div>
+
+<div id="app" class="hide">
+  <div class="top">
+    <div class="avatar" id="who">؟</div>
+    <div><h1 id="ttl">تسجيل</h1><div class="sub" id="sub">AC AiR — الفرع الرئيسي</div></div>
+    <div class="sp"></div>
+    <button class="btn ghost" style="width:auto;padding:8px 12px;min-height:0;font-size:12px" id="out">خروج</button>
+  </div>
+  <main id="main"></main>
+  <div class="nav" id="nav"></div>
+  <div class="toast" id="toast"></div>
+  <div class="sheet" id="sheet"><div class="inner" id="sheetBody"></div></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
