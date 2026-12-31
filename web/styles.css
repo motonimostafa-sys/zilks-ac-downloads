@@ -69,3 +69,13 @@ main{padding:12px 12px 24px}
 .mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
 .mbar b{font-size:13.5px;font-weight:800}
 .mbar button{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px 12px;font-family:inherit;font-weight:700;font-size:12px;color:#475467;min-height:38px}
+.chart{display:flex;align-items:flex-end;gap:8px;height:130px;margin:10px 0 6px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%}
+.chart .bwrap{flex:1;display:flex;align-items:flex-end;gap:3px;width:100%;justify-content:center}
+.chart .bar{width:11px;border-radius:4px 4px 0 0;min-height:2px}
+.chart .b1{background:var(--brand)}
+.chart .b2{background:#F79009}
+.chart .cl{font-size:10px;color:var(--muted);margin-top:4px}
+.lgd{display:flex;gap:14px;font-size:11px;color:var(--muted)}
+.lgd .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-left:4px}
+.lgd .s1{background:var(--brand)}.lgd .s2{background:#F79009}

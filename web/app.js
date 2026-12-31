@@ -98,7 +98,7 @@ function paintNav() {
   $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
-const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين" };
+const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين", dashboard: "لوحة التحليلات", analytics: "التحليلات", reports: "التقارير", settings: "الإعدادات", api: "API", fbpost: "نشر عرض" };
 function render() {
   paintNav();
   const tab = NAV.find(n => n.id === VIEW);
@@ -474,7 +474,7 @@ const HUB = [
   { g: "الإعدادات", items: [{ v: "settings", t: "الإعدادات" }] }
 ];
 function vMore() {
-  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1, quotations: 1, returns: 1, workorders: 1, jobs: 1, services: 1, devices: 1, sales: 1, techs: 1 };
+  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1, quotations: 1, returns: 1, workorders: 1, jobs: 1, services: 1, devices: 1, sales: 1, techs: 1, dashboard: 1, analytics: 1, reports: 1, settings: 1, api: 1, fbpost: 1 };
   const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
   return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
     HUB.map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
@@ -927,8 +927,119 @@ function openQuote(id) {
     <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
 }
 
+/* ================= المجموعة 5: التقارير والتحليلات والإعدادات ================= */
+function last6() {
+  const out = []; const now = new Date(today() + "T00:00:00");
+  for (let k = 5; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); out.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); }
+  return out;
+}
+function monthSales(m) { return (STATE.invoices || []).filter(i => i.type === "sale" && monthKey(i.date) === m).reduce((a, i) => a + invTotal(i), 0) - (STATE.returns || []).filter(r => monthKey(r.date) === m).reduce((a, r) => a + retAmount(r), 0); }
+function monthPurch(m) { return (STATE.invoices || []).filter(i => i.type === "purchase" && monthKey(i.date) === m).reduce((a, i) => a + invTotal(i), 0); }
+function cogsAll() { return (STATE.invoices || []).filter(i => i.type === "sale").reduce((a, i) => a + invCost(i), 0) - returnsAll(null); }
+function incomeStatement() {
+  const t = accountTotals();
+  const grossRev = REV_ACC.reduce((a, c) => a + Math.abs((t[c] || { bal: 0 }).bal), 0);
+  const ret = returnsAll(null);
+  const revenue = grossRev - ret;
+  const cogs = cogsAll();
+  const exp = ["6101", "6102", "6103", "6104", "6105", "6106", "6107", "6108", "6109"].reduce((a, c) => a + Math.abs((t[c] || { bal: 0 }).bal), 0);
+  return { grossRev, returns: ret, revenue, cogs, gross: revenue - cogs, expenses: exp, net: revenue - cogs - exp };
+}
+function bars(series, series2, months) {
+  const max = Math.max(1, ...series, ...series2);
+  return `<div class="chart">${months.map((m, i) => `<div class="col"><div class="bwrap"><div class="bar b1" style="height:${Math.round(series[i] / max * 100)}%"></div><div class="bar b2" style="height:${Math.round(series2[i] / max * 100)}%"></div></div><div class="cl">${esc((AR_M[+m.split("-")[1] - 1] || "").slice(0, 3))}</div></div>`).join("")}</div>
+    <div class="lgd"><span><i class="sw s1"></i> مبيعات</span><span><i class="sw s2"></i> مشتريات</span></div>`;
+}
+function vDashboard() {
+  const cur = monthKey(today()), months = last6();
+  const S = months.map(monthSales), P = months.map(monthPurch);
+  const inc = incomeStatement();
+  const recv = partyBalances("sale").reduce((a, p) => a + Math.max(0, p.open), 0);
+  const pay = partyBalances("purchase").reduce((a, p) => a + Math.max(0, p.open), 0);
+  const L = liquidity(cur);
+  return `<div class="kpis">${moneyTile("مبيعات " + monthLabel(cur), monthSales(cur))}${moneyTile("مشتريات الشهر", monthPurch(cur))}${moneyTile("مستحق لك", recv)}${moneyTile("مستحق عليك", pay)}${moneyTile("الكاش في الدرج", L.cash)}${moneyTile("صافي الربح (كل الفترات)", inc.net)}</div>
+    <div class="card"><h3>المبيعات والمشتريات</h3><p class="sub">آخر 6 شهور</p>${bars(S, P, months)}</div>
+    <div class="card"><h3>أرقام سريعة</h3>
+      <div class="row"><div class="t">إجمالي الإيراد</div><div class="amt">${fmt(inc.revenue)}</div></div>
+      <div class="row"><div class="t">تكلفة المبيعات</div><div class="amt">${fmt(inc.cogs)}</div></div>
+      <div class="row"><div class="t">ربح إجمالي</div><div class="amt">${fmt(inc.gross)}</div></div>
+      <div class="row"><div class="t">مصروفات تشغيل</div><div class="amt">${fmt(inc.expenses)}</div></div>
+      <div class="row"><div class="t"><b>صافي الربح</b></div><div class="amt"><b style="color:${inc.net >= 0 ? "#0E7C3A" : "#B42318"}">${fmt(inc.net)}</b></div></div></div>
+    <div class="card"><h3>أعلى 5 أصناف</h3>${topItems(5)}</div>`;
+}
+function topItems(n) {
+  const map = {};
+  (STATE.invoices || []).filter(i => i.type === "sale").forEach(inv => (inv.items || []).forEach(it => {
+    const k = it.desc || "—"; const b = map[k] || (map[k] = { desc: k, qty: 0, value: 0 });
+    b.qty += num(it.qty); b.value += num(it.qty) * num(it.price);
+  }));
+  const rows = Object.values(map).sort((a, b) => b.value - a.value).slice(0, n);
+  return rows.map(r => `<div class="row"><div><div class="t">${esc(r.desc)}</div><div class="s">${fmt(r.qty)} وحدة</div></div><div class="amt">${fmt(r.value)}</div></div>`).join("") || '<div class="empty">مفيش مبيعات</div>';
+}
+function vAnalytics() {
+  const inc = incomeStatement();
+  const months = last6();
+  const S = months.map(monthSales);
+  const byParty = partyBalances("sale").slice(0, 6);
+  const svc = (STATE.services || []).reduce((a, s) => a + num(s.amount), 0);
+  return `<div class="kpis">${moneyTile("إيراد المبيعات", inc.revenue)}${moneyTile("إيراد الخدمات", svc)}${moneyTile("ربح إجمالي", inc.gross)}${moneyTile("صافي", inc.net)}</div>
+    <div class="card"><h3>المبيعات — آخر 6 شهور</h3>${bars(S, months.map(monthPurch), months)}</div>
+    <div class="card"><h3>أكبر 6 عملاء</h3>${byParty.map(p => `<div class="row" data-pty="${esc(p.name)}"><div><div class="t">${esc(p.name)}</div><div class="s">فاتورة ${fmt(p.invoiced)} · متبقي ${fmt(p.open)}</div></div><div class="amt">${fmt(p.invoiced)}</div></div>`).join("") || '<div class="empty">مفيش عملاء</div>'}</div>
+    <div class="card"><h3>أعلى 8 أصناف</h3>${topItems(8)}</div>`;
+}
+function vReports() {
+  const inc = incomeStatement();
+  const t = accountTotals();
+  const td = Object.keys(t).reduce((a, c) => a + t[c].debit, 0), tc = Object.keys(t).reduce((a, c) => a + t[c].credit, 0);
+  const L = liquidity(MONTH);
+  return `<div class="card"><h3>قائمة الدخل</h3><p class="sub">إيراد − مرتجعات − تكلفة = ربح إجمالي − مصروفات = صافي</p>
+      <div class="row"><div class="t">إجمالي الإيراد</div><div class="amt">${fmt(inc.grossRev)}</div></div>
+      <div class="row"><div class="t">مرتجعات</div><div class="amt" style="color:#B42318">−${fmt(inc.returns)}</div></div>
+      <div class="row"><div class="t">صافي الإيراد</div><div class="amt"><b>${fmt(inc.revenue)}</b></div></div>
+      <div class="row"><div class="t">تكلفة المبيعات</div><div class="amt">−${fmt(inc.cogs)}</div></div>
+      <div class="row"><div class="t"><b>ربح إجمالي</b></div><div class="amt"><b>${fmt(inc.gross)}</b></div></div>
+      <div class="row"><div class="t">مصروفات تشغيل</div><div class="amt">−${fmt(inc.expenses)}</div></div>
+      <div class="row"><div class="t"><b>صافي الربح</b></div><div class="amt"><b style="color:${inc.net >= 0 ? "#0E7C3A" : "#B42318"}">${fmt(inc.net)}</b></div></div></div>
+    <div class="card"><h3>فلوس في اليد — ${esc(monthLabel(MONTH))}</h3>
+      <div class="row"><div class="t">افتتاحي</div><div class="amt">${fmt(L.openTotal)}</div></div>
+      <div class="row"><div class="t">داخل</div><div class="amt" style="color:#0E7C3A">${fmt(L.inTotal)}</div></div>
+      <div class="row"><div class="t">خارج</div><div class="amt" style="color:#B42318">${fmt(L.outTotal)}</div></div>
+      <div class="row"><div class="t"><b>الإقفال</b></div><div class="amt"><b>${fmt(L.openTotal + L.inTotal - L.outTotal)}</b></div></div>
+      <div class="row"><div class="t">كاش الدرج / بنك</div><div class="amt">${fmt(L.cash)} / ${fmt(L.bank)}</div></div></div>
+    <div class="card"><h3>ميزان المراجعة</h3><p class="sub">${Math.abs(td - tc) < 1 ? "متوازن ✔" : "فرق " + fmt(td - tc)}</p>
+      <div class="row"><div class="t">إجمالي المدين</div><div class="amt">${fmt(td)}</div></div>
+      <div class="row"><div class="t">إجمالي الدائن</div><div class="amt">${fmt(tc)}</div></div></div>
+    <div class="card"><h3>تقرير الأصناف</h3>${topItems(10)}</div>`;
+}
+function vSettings() {
+  const c = STATE.company || {};
+  const users = (STATE.__users || []).map(u => `<div class="row"><div><div class="t">${esc(u.name || u.username || "")}</div><div class="s">${esc(u.username || "")} · ${u.role === "admin" ? "مدير" : "إدخال بيانات"}${u.active === false ? " · موقوف" : ""}</div></div><div class="amt">${esc(u.role || "")}</div></div>`).join("");
+  return `<div class="card"><h3>بيانات الشركة</h3>
+      <div class="row"><div class="t">الاسم</div><div class="amt">${esc(c.name || "AC AiR")}</div></div>
+      <div class="row"><div class="t">الفرع</div><div class="amt">${esc(c.branch || "الفرع الرئيسي")}</div></div>
+      <div class="row"><div class="t">السجل التجاري</div><div class="amt">${esc(c.cr || "—")}</div></div>
+      <div class="row"><div class="t">الملف الضريبي</div><div class="amt">${esc(c.tax || "—")}</div></div>
+      <div class="row"><div class="t">التليفونات</div><div class="amt" style="font-size:11px">${esc(c.phones || "—")}</div></div>
+      <div class="row"><div class="t">العنوان</div><div class="amt" style="font-size:11px">${esc(c.address || "—")}</div></div></div>
+    <div class="card"><h3>المستخدمين (${(STATE.__users || []).length})</h3><p class="sub">نفس مستخدمي البرنامج — الإضافة والتعديل من المكتب</p>${users || '<div class="empty">مفيش مستخدمين</div>'}</div>
+    <div class="card"><h3>المزامنة</h3>
+      <div class="row"><div class="t">قاعدة البيانات</div><div class="amt" style="font-size:11px">Supabase · ac-air</div></div>
+      <div class="row"><div class="t">آخر تحميل</div><div class="amt">${esc(new Date().toLocaleString("ar-EG"))}</div></div>
+      <div class="row"><div class="t">عدد السجلات</div><div class="amt">${Object.keys(ROWS || {}).length}</div></div></div>
+    <div class="card"><h3>حسابي</h3><div class="row"><div class="t">${esc(ME.name || "")}</div><div class="amt">${esc(ME.role === "admin" ? "مدير" : "إدخال بيانات")}</div></div></div>`;
+}
+function vApi() {
+  return `<div class="card"><h3>API</h3><p class="sub">ربط البرنامج بأنظمة خارجية</p>
+    <div style="font-size:13px;line-height:1.9;margin-top:8px">ده الجزء اللي بيدير مفاتيح الربط وبيانات الاتصال — <b>بيتظبط من برنامج المكتب</b> لأن المفاتيح والأسرار مينفعش تتحط في صفحة على النت.</div></div>
+  <div class="card"><h3>اللي بيشتغل من الموبايل</h3><p class="sub">كل الشاشات والبيانات والمزامنة — شغالة هنا</p></div>`;
+}
+function vFbpost() {
+  return `<div class="card"><h3>نشر عرض على فيسبوك</h3><p class="sub">بيحتاج توكن صفحة فيسبوك</p>
+    <div style="font-size:13px;line-height:1.9;margin-top:8px">النشر نفسه بيتم من <b>برنامج المكتب</b> (فيه توكن الصفحة وربطها). من الموبايل تقدر تشوف العروض والأصناف، والنشر بيتعمل من الجهاز.</div></div>`;
+}
+
 /* ---------- خريطة الشاشات ---------- */
-const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll, cash: vCash, expenses: vExpenses, journal: vJournal, ledger: vLedger, dues: vDues, purchases: vPurchases, quotations: vQuotations, returns: vReturns, workorders: vWorkorders, jobs: vJobs, services: vServices, devices: vDevices, sales: vSales, techs: vTechs };
+const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll, cash: vCash, expenses: vExpenses, journal: vJournal, ledger: vLedger, dues: vDues, purchases: vPurchases, quotations: vQuotations, returns: vReturns, workorders: vWorkorders, jobs: vJobs, services: vServices, devices: vDevices, sales: vSales, techs: vTechs, dashboard: vDashboard, analytics: vAnalytics, reports: vReports, settings: vSettings, api: vApi, fbpost: vFbpost };
 
 function openItem(id) {
   const it = itemById(id); if (!it) return;
