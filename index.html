@@ -405,8 +405,25 @@ function tickClock() {
 }
 
 let SCAN_KIND = "in";
+/* المدير بس هو اللي بيشوف الأوقات/المدد. أي كود تاني بيشوف حالته بس (حاضر / خلص). */
+let IS_MANAGER = false;
+async function resolveManager() {
+  IS_MANAGER = false;
+  try {
+    const code = myCode();
+    if (!code) return;
+    const staff = await pullColl("staff", 200);
+    const me = staff.filter(s => String(s.code || "").toUpperCase() === code)[0];
+    if (!me || !me.userId) return;
+    const users = await pullColl("__users", 200);
+    const u = users.filter(x => String(x.id) === String(me.userId))[0];
+    IS_MANAGER = !!(u && String(u.role || "").toLowerCase() === "admin");
+  } catch (e) { IS_MANAGER = false; }
+}
+
 async function renderHome() {
   const code = myCode();
+  await resolveManager();
   $("#homeName").textContent = localStorage.getItem(LS.name) || code || "—";
   tickClock();
   const st = $("#homeStatus");
@@ -418,13 +435,21 @@ async function renderHome() {
     const inRec = today.filter(a => a.kind === "in").sort((a, b) => String(a.at).localeCompare(String(b.at)))[0];
     const outRec = today.filter(a => a.kind === "out").sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
     SCAN_KIND = (inRec && !outRec) ? "out" : "in";
-    if (inRec && !outRec) st.innerHTML = '<span class="pill">إنت في الشغل — من ' + (inRec.time || inRec.in || "") + '</span>';
-    else if (inRec && outRec) st.innerHTML = '<span class="pill amber">خلصت النهاردة — ' + (inRec.time || "") + ' إلى ' + (outRec.time || "") + '</span>';
-    else st.innerHTML = '<span class="pill red">مسجلتش حضور النهاردة</span>';
+    if (IS_MANAGER) {
+      if (inRec && !outRec) st.innerHTML = '<span class="pill">إنت في الشغل — من ' + (inRec.time || inRec.in || "") + '</span>';
+      else if (inRec && outRec) st.innerHTML = '<span class="pill amber">خلصت النهاردة — ' + (inRec.time || "") + ' إلى ' + (outRec.time || "") + '</span>';
+      else st.innerHTML = '<span class="pill red">مسجلتش حضور النهاردة</span>';
+    } else {
+      /* الموظف: حالته بس — من غير أي وقت أو مدة */
+      if (inRec && !outRec) st.innerHTML = '<span class="pill">إنت في الشغل</span>';
+      else if (inRec && outRec) st.innerHTML = '<span class="pill amber">خلصت النهاردة</span>';
+      else st.innerHTML = '<span class="pill red">مسجلتش حضور النهاردة</span>';
+    }
     list.innerHTML = today.length
-      ? today.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(a =>
-          '<div class="item"><span>' + (a.kind === "in" ? "حضور" : "انصراف") + '</span><b dir="ltr">' + (a.time || "") +
-          '</b><span class="muted">' + (a.method === "qr" ? "QR" : "موقع") + '</span></div>').join("")
+      ? today.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(a => IS_MANAGER
+          ? '<div class="item"><span>' + (a.kind === "in" ? "حضور" : "انصراف") + '</span><b dir="ltr">' + (a.time || "") +
+            '</b><span class="muted">' + (a.method === "qr" ? "QR" : "موقع") + '</span></div>'
+          : '<div class="item"><span>' + (a.kind === "in" ? "حضور" : "انصراف") + '</span><span class="muted">تم التسجيل ✓</span></div>').join("")
       : '<div class="muted">مفيش تسجيل النهاردة.</div>';
   } catch (e) {
     st.innerHTML = '<span class="pill red">مفيش اتصال بالسيرفر</span>';
@@ -433,6 +458,7 @@ async function renderHome() {
 }
 
 async function renderMine() {
+  await resolveManager();
   const box = $("#mineList");
   box.innerHTML = '<div class="muted">بجيب السجل…</div>';
   try {
@@ -444,6 +470,10 @@ async function renderMine() {
     box.innerHTML = days.length ? days.map(d => {
       const recs = byDate[d].sort((a, b) => String(a.at).localeCompare(String(b.at)));
       const inR = recs.filter(a => a.kind === "in")[0], outR = recs.filter(a => a.kind === "out").slice(-1)[0];
+      if (!IS_MANAGER) {
+        return '<div class="item"><span class="muted">' + d + '</span><span class="muted">' +
+          (inR ? "حضور ✓" : "—") + (outR ? " · انصراف ✓" : "") + '</span></div>';
+      }
       return '<div class="item"><span class="muted">' + d + '</span><b dir="ltr">' +
         (inR ? (inR.time || "") : "—") + " → " + (outR ? (outR.time || "") : "—") + '</b></div>';
     }).join("") : '<div class="muted">مفيش تسجيلات لسه.</div>';
