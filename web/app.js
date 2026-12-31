@@ -98,7 +98,7 @@ function paintNav() {
   $("#nav").innerHTML = NAV.map(n => `<button data-v="${n.id}" class="${onTab === n.id ? "on" : ""}"><span class="ic">${n.ic}</span>${n.t}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
 }
-const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات" };
+const TITLES = { entry: "تسجيل", invoices: "الفواتير", complaints: "الشكاوي", parties: "العملاء والموردين", more: "كل الشاشات", inventory: "المخزون", custody: "العهد", staff: "الموظفين", attendance: "الحضور", payroll: "المرتبات", cash: "الخزينة والسيولة", expenses: "المصروفات", journal: "القيود اليومية", ledger: "دليل الحسابات", dues: "المستحقات والديون", purchases: "المشتريات", quotations: "عروض الأسعار", returns: "مرتجعات المبيعات", workorders: "أوامر الشغل", jobs: "عمليات تحت التنفيذ", services: "إيرادات الأعمال والصيانة", devices: "الأجهزة بالسيريال", sales: "فريق السيلز", techs: "الفنيين" };
 function render() {
   paintNav();
   const tab = NAV.find(n => n.id === VIEW);
@@ -474,7 +474,7 @@ const HUB = [
   { g: "الإعدادات", items: [{ v: "settings", t: "الإعدادات" }] }
 ];
 function vMore() {
-  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1 };
+  const live = { invoices: 1, parties: 1, inventory: 1, custody: 1, staff: 1, attendance: 1, payroll: 1, cash: 1, expenses: 1, journal: 1, ledger: 1, dues: 1, purchases: 1, quotations: 1, returns: 1, workorders: 1, jobs: 1, services: 1, devices: 1, sales: 1, techs: 1 };
   const chip = (v) => live[v] ? "" : ' <span class="chip grey">قريب</span>';
   return `<div class="card"><h3>كل الشاشات</h3><p class="sub">نفس شاشات البرنامج — بتفتح من هنا</p></div>` +
     HUB.map(sec => `<div class="card"><h3>${sec.g}</h3>${sec.items.map(it => `<div class="row" data-goto="${it.v}"><div class="t">${it.t}${chip(it.v)}</div><div class="amt">${live[it.v] ? "‹" : ""}</div></div>`).join("")}</div>`).join("");
@@ -493,6 +493,7 @@ function bind() {
   document.querySelectorAll("[data-mon]").forEach(b => b.onclick = () => { shiftMonth(+b.dataset.mon); render(); });
   document.querySelectorAll("[data-staff]").forEach(r => r.onclick = () => openStaff(r.dataset.staff));
   document.querySelectorAll("[data-pay]").forEach(r => r.onclick = () => openPay(r.dataset.pay));
+  document.querySelectorAll("[data-quote]").forEach(r => r.onclick = () => openQuote(r.dataset.quote));
 }
 function openInvoice(id) {
   const i = (STATE.invoices || []).find(x => String(x.id) === String(id)); if (!i) return;
@@ -850,8 +851,84 @@ function vPurchases() {
     ${list.map(i => { const rem = invTotal(i) - invPaid(i); return `<div class="row" data-inv="${esc(i.id)}"><div><div class="t">${esc(i.no)} — ${esc(i.party || "")}</div><div class="s">${esc(String(i.date || "").slice(0, 10))} · <span class="chip ${rem > 0 ? "mid" : ""}">${rem > 0 ? "متبقي " + fmt(rem) : "مسددة"}</span></div></div><div class="amt">${showMoney() ? fmt(invTotal(i)) : ""}</div></div>`; }).join("") || '<div class="empty">مفيش فواتير مشتريات</div>'}</div>`;
 }
 
+/* ================= المجموعة 4: التشغيل والمبيعات ================= */
+const WO_STATUS = { new: "جديد", active: "شغال", done: "خلص", cancel: "ملغي" };
+const qSub = q => (q.items || []).reduce((s, it) => s + num(it.qty) * num(it.price), 0);
+function vQuotations() {
+  const list = (STATE.quotations || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const open = list.filter(q => q.state === "open");
+  const tot = list.reduce((a, q) => a + qSub(q), 0);
+  return `<div class="kpis">${moneyTile("إجمالي العروض", tot)}${countTile("مفتوحة", open.length)}</div>
+    <div class="card"><h3>عروض الأسعار (${list.length})</h3><p class="sub">كل عرض ببنوده وسعره</p>
+    ${list.map(q => `<div class="row" data-quote="${esc(q.id)}"><div><div class="t">${esc(q.no)} — ${esc(q.party || "")}</div><div class="s">${esc(String(q.date || "").slice(0, 10))} · ${(q.items || []).length} بند · ${esc(q.engineer || "")}</div></div><div class="amt">${showMoney() ? fmt(qSub(q)) : ""}</div></div>`).join("") || '<div class="empty">مفيش عروض أسعار</div>'}</div>`;
+}
+function vReturns() {
+  const list = (STATE.returns || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const tot = list.reduce((a, r) => a + retAmount(r), 0);
+  return `<div class="kpis">${moneyTile("إجمالي المرتجعات", tot)}${countTile("عدد المرتجعات", list.length)}</div>
+    <div class="card"><h3>مرتجعات المبيعات</h3><p class="sub">بترجّع الكمية للمخزون وبتقلّل الإيراد</p>
+    ${list.map(r => `<div class="row"><div><div class="t">${esc(r.no || "")} — ${esc(r.party || "")}</div><div class="s">${esc(String(r.date || "").slice(0, 10))} · فاتورة ${esc(r.invNo || "—")} · ${(r.items || []).length} بند</div></div><div class="amt">${showMoney() ? fmt(retAmount(r)) : ""}</div></div>`).join("") || '<div class="empty">مفيش مرتجعات</div>'}</div>`;
+}
+function vWorkorders() {
+  const list = (STATE.workOrders || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const by = {}; list.forEach(w => by[w.status] = (by[w.status] || 0) + 1);
+  return `<div class="kpis">${countTile("جديد", by.new || 0)}${countTile("شغال", by.active || 0)}${countTile("خلص", by.done || 0)}</div>
+    <div class="card"><h3>أوامر الشغل (${list.length})</h3><p class="sub">كل أمر بفنيّه وحالته</p>
+    ${list.map(w => { const tech = (STATE.staff || []).find(s => String(s.id) === String(w.techId)); return `<div class="row" data-wo="${esc(w.id)}"><div><div class="t">${esc(w.no)} — ${esc(w.client || "")}</div><div class="s">${esc(String(w.date || "").slice(0, 10))} · ${esc(tech ? tech.name : (w.tech || "بدون فني"))}${w.invoiceNo ? " · فاتورة " + esc(w.invoiceNo) : ""}</div></div><div class="amt"><span class="chip ${w.status === "done" ? "" : w.status === "cancel" ? "grey" : "mid"}">${WO_STATUS[w.status] || w.status || "—"}</span></div></div>`; }).join("") || '<div class="empty">مفيش أوامر شغل</div>'}</div>`;
+}
+function vJobs() {
+  const open = (STATE.workOrders || []).filter(w => w.status === "active" || w.status === "new");
+  return `<div class="card"><h3>عمليات تحت التنفيذ (${open.length})</h3><p class="sub">أوامر الشغل اللي لسه ما خلصتش</p>
+    ${open.map(w => `<div class="row"><div><div class="t">${esc(w.no)} — ${esc(w.client || "")}</div><div class="s">${esc(String(w.date || "").slice(0, 10))} · ${esc(w.notes || "")}</div></div><div class="amt"><span class="chip mid">${WO_STATUS[w.status] || w.status}</span></div></div>`).join("") || '<div class="empty">مفيش عمليات مفتوحة</div>'}</div>`;
+}
+function vServices() {
+  const list = (STATE.services || []).filter(s => monthKey(s.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const tot = list.reduce((a, s) => a + num(s.amount), 0);
+  const maint = list.filter(s => s.kind === "maintain").reduce((a, s) => a + num(s.amount), 0);
+  return monthBar() + `<div class="kpis">${moneyTile("إجمالي إيراد الخدمات", tot)}${moneyTile("صيانة", maint)}</div>
+    <div class="card"><h3>إيرادات الأعمال والصيانة</h3><p class="sub">تركيب وتأسيس + عقود صيانة</p>
+    ${list.map(s => `<div class="row"><div><div class="t">${esc(s.kind === "maintain" ? "صيانة" : "أعمال تركيب")} — ${esc(s.party || "")}</div><div class="s">${esc(String(s.date || "").slice(0, 10))} · ${s.method === "1102" ? "بنك/محفظة" : "خزينة"}${s.no ? " · SRV-" + esc(s.no) : ""}</div></div><div class="amt">${showMoney() ? fmt(s.amount) : ""}</div></div>`).join("") || '<div class="empty">مفيش إيرادات خدمات الشهر ده</div>'}</div>`;
+}
+function vDevices() {
+  const devs = (STATE.devices || []).slice();
+  const fromInv = [];
+  (STATE.invoices || []).forEach(inv => (inv.items || []).forEach(it => { if (it.serial) fromInv.push({ serial: it.serial, desc: it.desc, party: inv.party, date: inv.date, no: inv.no }); }));
+  const all = devs.map(d => ({ serial: d.serial || d.code || "", desc: d.desc || d.name || "", party: d.party || d.client || "", date: d.date, no: d.no || "" })).concat(fromInv);
+  return `<div class="kpis">${countTile("أجهزة مسجلة", all.length)}</div>
+    <div class="card"><h3>الأجهزة بالسيريال</h3><p class="sub">كل سيريال بمين اشتراه وامتى</p>
+    ${all.map(d => `<div class="row"><div><div class="t" style="direction:ltr;text-align:right">${esc(d.serial)}</div><div class="s">${esc(d.desc || "")} · ${esc(d.party || "")}${d.date ? " · " + esc(String(d.date).slice(0, 10)) : ""}</div></div><div class="amt">${esc(d.no || "")}</div></div>`).join("") || '<div class="empty">مفيش أجهزة مسجلة بسيريال</div>'}</div>`;
+}
+function vSales() {
+  const team = (STATE.staff || []).filter(s => s.kind === "sales" && s.active !== false);
+  const rows = team.map(st => {
+    const inv = (STATE.invoices || []).filter(i => i.type === "sale" && (String(i.salesId || "") === String(st.id) || String(i.createdById || "") === String(st.userId || "___")));
+    return { st: st, n: inv.length, total: inv.reduce((a, i) => a + invTotal(i), 0) };
+  }).sort((a, b) => b.total - a.total);
+  const tot = rows.reduce((a, r) => a + r.total, 0);
+  return `<div class="kpis">${moneyTile("مبيعات فريق السيلز", tot)}${countTile("عدد الفريق", rows.length)}</div>
+    <div class="card"><h3>فريق السيلز</h3><p class="sub">مبيعات كل واحد من الفواتير المسجلة باسمه</p>
+    ${rows.map(r => `<div class="row" data-staff="${esc(r.st.id)}"><div><div class="t">${esc(r.st.name)}</div><div class="s">${r.n} فاتورة</div></div><div class="amt">${showMoney() ? fmt(r.total) : ""}</div></div>`).join("") || '<div class="empty">مفيش فريق سيلز مسجل</div>'}</div>`;
+}
+function vTechs() {
+  const techs = (STATE.staff || []).filter(s => s.kind === "tech");
+  const rows = techs.map(st => {
+    const wo = (STATE.workOrders || []).filter(w => String(w.techId) === String(st.id));
+    return { st: st, wo: wo.length, done: wo.filter(w => w.status === "done").length, open: wo.filter(w => w.status === "active" || w.status === "new").length };
+  }).sort((a, b) => b.wo - a.wo);
+  return `<div class="kpis">${countTile("فنيين", rows.length)}${countTile("أوامر شغل مفتوحة", rows.reduce((a, r) => a + r.open, 0))}</div>
+    <div class="card"><h3>الفنيين</h3><p class="sub">أوامر الشغل لكل فني</p>
+    ${rows.map(r => `<div class="row" data-staff="${esc(r.st.id)}"><div><div class="t">${esc(r.st.name)}</div><div class="s">${r.wo} أمر · خلص ${r.done} · مفتوح ${r.open}</div></div><div class="amt">${r.open}</div></div>`).join("") || '<div class="empty">مفيش فنيين مسجلين</div>'}</div>`;
+}
+function openQuote(id) {
+  const q = (STATE.quotations || []).find(x => String(x.id) === String(id)); if (!q) return;
+  sheet(`<h2>${esc(q.no)} — ${esc(q.party || "")}</h2><p class="sub">${esc(String(q.date || "").slice(0, 10))}${q.engineer ? " · مهندس " + esc(q.engineer) : ""}</p>
+    ${(q.items || []).map(it => `<div class="row"><div><div class="t">${esc(it.desc || "")}</div><div class="s">${fmt(it.qty)} × ${fmt(it.price)}</div></div><div class="amt">${showMoney() ? fmt(num(it.qty) * num(it.price)) : ""}</div></div>`).join("")}
+    ${showMoney() ? `<div class="row"><div class="t"><b>الإجمالي</b></div><div class="amt"><b>${fmt(qSub(q))}</b></div></div>` : ""}
+    <button class="btn ghost" onclick="closeSheet()" style="margin-top:12px">إغلاق</button>`);
+}
+
 /* ---------- خريطة الشاشات ---------- */
-const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll, cash: vCash, expenses: vExpenses, journal: vJournal, ledger: vLedger, dues: vDues, purchases: vPurchases };
+const VIEWS = { entry: vEntry, invoices: vInvoices, complaints: vComplaints, parties: vParties, more: vMore, inventory: vInventory, custody: vCustody, staff: vStaff, attendance: vAttendance, payroll: vPayroll, cash: vCash, expenses: vExpenses, journal: vJournal, ledger: vLedger, dues: vDues, purchases: vPurchases, quotations: vQuotations, returns: vReturns, workorders: vWorkorders, jobs: vJobs, services: vServices, devices: vDevices, sales: vSales, techs: vTechs };
 
 function openItem(id) {
   const it = itemById(id); if (!it) return;
