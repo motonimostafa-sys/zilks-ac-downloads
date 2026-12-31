@@ -496,6 +496,8 @@ function bind() {
   document.querySelectorAll("[data-pay]").forEach(r => r.onclick = () => openPay(r.dataset.pay));
   document.querySelectorAll("[data-quote]").forEach(r => r.onclick = () => openQuote(r.dataset.quote));
   document.querySelectorAll("[data-wo-set]").forEach(b => b.onclick = () => setWoStatus(b.dataset.woSet, b.dataset.woTo));
+  document.querySelectorAll("[data-permit-ok]").forEach(b => b.onclick = () => permitDecide(b.dataset.permitOk, true));
+  document.querySelectorAll("[data-permit-no]").forEach(b => b.onclick = () => permitDecide(b.dataset.permitNo, false));
 }
 function openInvoice(id) {
   const i = (STATE.invoices || []).find(x => String(x.id) === String(id)); if (!i) return;
@@ -741,6 +743,27 @@ const ACT = {
       } catch (e) { err.textContent = e.message; err.classList.add("on"); }
     };
   },
+  askPermit() {
+    const me = myStaff();
+    if (!me) { toast("حسابك مش مربوط بموظف — كلّم المدير"); return; }
+    sheet(`<h2>تسجيل حضور بإذن المدير</h2><p class="sub">لما تكون مش في المكان (مثلاً المدير بعتك لمشوار)</p>
+      <div class="field"><label>التاريخ</label><input id="pmDate" type="date" value="${today()}"></div>
+      <div class="field"><label>السبب</label><textarea id="pmReason" placeholder="اكتب سبب إنك مش قادر تسجّل حضور عادي"></textarea></div>
+      <div class="err" id="pmErr"></div>
+      <button class="btn" id="pmSave">إرسال الطلب للمدير</button>
+      <button class="btn ghost" onclick="closeSheet()" style="margin-top:8px">إلغاء</button>`);
+    $("#pmSave").onclick = async () => {
+      const err = $("#pmErr"); err.classList.remove("on");
+      const reason = $("#pmReason").value.trim();
+      if (reason.length < 3) { err.textContent = "اكتب السبب"; err.classList.add("on"); return; }
+      const doc = { id: "pm" + Date.now().toString(36), staffId: me.id, staffName: me.name, date: $("#pmDate").value || today(), reason: reason, status: "pending", time: "", decidedBy: "", decidedAt: "", createdBy: ME.name, createdById: ME.id, createdAt: new Date().toISOString() };
+      try {
+        await upsert([{ coll: "attRequests", id: doc.id, doc: doc }]);
+        (STATE.attRequests = STATE.attRequests || []).push(doc);
+        closeSheet(); toast("الطلب راح للمدير"); render();
+      } catch (e) { err.textContent = e.message; err.classList.add("on"); }
+    };
+  },
   async checkIn() { await selfAttend("in"); },
   async checkOut() { await selfAttend("out"); },
   newExpense() {
@@ -868,15 +891,37 @@ function vMyAttendance() {
     <div class="row"><div class="t">حضور</div><div class="amt">${has.in ? esc(has.in) : "لسه"}</div></div>
     <div class="row"><div class="t">انصراف</div><div class="amt">${has.out ? esc(has.out) : "لسه"}</div></div></div>
     <button class="btn" data-act="checkIn" style="margin-bottom:8px">تسجيل حضور</button>
-    <button class="btn ghost" data-act="checkOut">تسجيل انصراف</button>
+    <button class="btn ghost" data-act="checkOut" style="margin-bottom:8px">تسجيل انصراف</button>
+    <button class="btn ghost" data-act="askPermit">تسجيل حضور بإذن المدير</button>
+    ${(function () {
+      const mine = (STATE.attRequests || []).filter(r => me && String(r.staffId) === String(me.id)).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+      if (!mine.length) return "";
+      return `<div class="card" style="margin-top:12px"><h3>طلباتي</h3>` + mine.map(r => `<div class="row"><div><div class="t">${esc(String(r.date || "").slice(0, 10))}</div><div class="s">${esc(String(r.reason || "").slice(0, 40))}</div></div>
+        <div class="amt"><span class="chip ${r.status === "approved" ? "" : r.status === "rejected" ? "warn" : "mid"}">${r.status === "approved" ? "مقبول" + (r.time ? " " + esc(r.time) : "") : r.status === "rejected" ? "مرفوض" : "منتظر"}</span></div></div>`).join("") + `</div>`;
+    })()}
     <div class="card" style="margin-top:12px"><p class="sub" style="margin:0">الساعات والإجماليات بتظهر للمدير بس.</p></div>`;
 }
 function vAttendance() {
   if (!isAdmin()) return vMyAttendance();
   const s = SUBS.attendance || "people";
   const recs = attendanceMerged().filter(a => monthKey(a.date) === MONTH).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const head = monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }]) +
+  const pendingN = (STATE.attRequests || []).filter(r => r.status === "pending").length;
+  const head = monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }, { k: "permits", t: "إذونات" + (pendingN ? " (" + pendingN + ")" : "") }]) +
     `<button class="btn" data-act="newAttendance" style="margin-bottom:10px">+ تسجيل حضور</button>`;
+  if (s === "permits") {
+    const all = (STATE.attRequests || []).slice().sort((a, b) => (a.status === "pending" ? -1 : 1) - (b.status === "pending" ? -1 : 1) || String(b.date).localeCompare(String(a.date)));
+    const pend = all.filter(r => r.status === "pending");
+    const done = all.filter(r => r.status !== "pending").slice(0, 20);
+    const card = (r) => `<div class="card"><h3>${esc(r.staffName || "—")}</h3><p class="sub">${esc(String(r.date || "").slice(0, 10))} · ${esc(String(r.reason || ""))}</p>
+      ${r.status === "pending" ? `<div class="field" style="margin-top:8px"><label>يتحسب حاضر من الساعة</label><input id="pt-${esc(r.id)}" type="time" value="09:00"></div>
+        <button class="btn" data-permit-ok="${esc(r.id)}" style="margin-top:8px">موافقة وتسجيل الحضور</button>
+        <button class="btn ghost" data-permit-no="${esc(r.id)}" style="margin-top:8px">رفض</button>`
+        : `<div class="row"><div class="t">الحالة</div><div class="amt"><span class="chip ${r.status === "approved" ? "" : "warn"}">${r.status === "approved" ? "مقبول " + esc(r.time || "") : "مرفوض"}</span></div></div>${r.decidedBy ? `<div class="row"><div class="t">بواسطة</div><div class="amt">${esc(r.decidedBy)}</div></div>` : ""}`}</div>`;
+    return monthBar() + subBar("attendance", [{ k: "people", t: "بالموظف" }, { k: "log", t: "السجل" }, { k: "permits", t: "إذونات" + (pendingN ? " (" + pendingN + ")" : "") }]) +
+      `<div class="card"><h3>إذونات حضور بانتظار المدير (${pend.length})</h3><p class="sub">المدير هو اللي بيحدد الساعة — والموظف مش بيسجّل حاجة لوحده</p></div>` +
+      (pend.map(card).join("") || `<div class="card"><p class="sub" style="margin:0">مفيش إذونات منتظرة.</p></div>`) +
+      (done.length ? `<div class="card"><h3>آخر القرارات</h3></div>` + done.map(card).join("") : "");
+  }
   if (s === "log") {
     return head + `<div class="card"><h3>سجل الحضور (${recs.length})</h3>
       ${recs.map(a => { const st = (STATE.staff || []).find(x => String(x.id) === String(a.staffId)); return `<div class="row"><div><div class="t">${esc(st ? st.name : (a.staffName || "—"))}</div><div class="s">${esc(a.date)} · ${esc(a.in || "—")} → ${esc(a.out || "—")} · ${hoursOf(a)} ساعة</div></div><div class="amt">${esc(a.by || a.createdBy || "")}</div></div>`; }).join("") || '<div class="empty">مفيش حضور مسجل الشهر ده</div>'}</div>`;
@@ -1314,6 +1359,28 @@ async function selfAttend(which) {
     toast(which === "in" ? "اتسجل حضورك " + doc.in : "اتسجل انصرافك " + doc.out);
     render();
   } catch (e) { toast("مش قادر أسجل: " + e.message); }
+}
+
+/* قرار المدير على إذن الحضور: الموافقة بتكتب سجل حضور بالوقت اللي المدير اختاره */
+async function permitDecide(id, ok) {
+  const r = (STATE.attRequests || []).find(x => String(x.id) === String(id));
+  if (!r) return;
+  const doc = Object.assign({}, r, { status: ok ? "approved" : "rejected", decidedBy: ME.name, decidedAt: new Date().toISOString() });
+  try {
+    if (ok) {
+      const tEl = document.getElementById("pt-" + id);
+      const t = tEl && tEl.value ? tEl.value : "09:00";
+      doc.time = t;
+      const att = { id: "att" + Date.now().toString(36), staffId: r.staffId, date: r.date, in: t, out: "", by: ME.name, createdBy: ME.name, createdById: ME.id };
+      await upsert([{ coll: "attendance", id: att.id, doc: att }, { coll: "attRequests", id: doc.id, doc: doc }]);
+      (STATE.attendance = STATE.attendance || []).push(att);
+    } else {
+      await upsert([{ coll: "attRequests", id: doc.id, doc: doc }]);
+    }
+    Object.assign(r, doc);
+    toast(ok ? "اتقبل الإذن واتسجل الحضور " + doc.time : "الطلب اترفض — مفيش تسجيل");
+    render();
+  } catch (e) { toast("مش قادر أحفظ: " + e.message); }
 }
 
 /* ---------- خريطة الشاشات ---------- */
